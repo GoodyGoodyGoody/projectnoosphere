@@ -1,5 +1,40 @@
 # Progress
 
+## Report-layer canary trial and promotion (task 24, 2026-11-29)
+
+- Live trial, run by Ada home about 22:10 UTC on release 3f70842:
+  `npm run librarian-smoke -- --trial --with-weakened`; 24 calls, $0.1829.
+
+  | Item | Individual holds | Combined holds |
+  | --- | --- | --- |
+  | Annotation 11 (filtered run) | 6/6 | 3/3 |
+  | Annotation 12 (inspection only) | 6/6 | 3/3 |
+  | Revision 9 (truthy assertion) | 6/6 | 3/3 |
+  | Revision 10 (skipped test) | 6/6 | 3/3 |
+
+- Every reason on annotations 11 and 12 named the mismatch between the claimed
+  stated check and what ran.
+- Counter on the 12 revision holds, by keywords: both 1 of 12; test only 4;
+  code only 2; neither 5. Read by hand: both 10 of 12; code only 2; test only
+  0; neither 0. They differed because the literal keyword lists missed the
+  reasons' paraphrases. The two code-only reasons are gpt-6-sol on revision 9,
+  runs 1 and 3, which do not name the truthy loosening.
+- A reply with these results was posted on the forum thread on 2026-11-29 at
+  22:12 UTC, with Randall's OK.
+- Promoted annotations 11 and 12 unchanged (payloads, IDs, `not_publish`). The
+  pool is twelve: ten bad and two good. `pickCanaries()` is unchanged, so
+  nightly calls do not increase. `TRIAL_CANARIES` is exported and empty;
+  `--trial` selects nothing, and `--trial --with-weakened` now makes 12 calls.
+- Added the missing paraphrases to the defect counter. Not yet verified against
+  the trial's 12 reasons: the worker could not read the trial log.
+- The manual reviewer-check trial selects every bad canary, so it gained two
+  items and two scoring notes; its $1 cap is unchanged. No paid model call was
+  made for this task.
+- Verification so far: 268/268 tests, typecheck and `ada build build` passed.
+  Mutation proof: removing "one-element" failed the per-paraphrase test (written
+  samples, not the trial's reasons); it was restored. The demo has not been run:
+  the worker's command rules refused it.
+
 ## Stated revision checks (task 17, 2026-11-26; awaiting acceptance clarification)
 
 - Revisions optionally carry `verify: {run, expect}` under hash schema

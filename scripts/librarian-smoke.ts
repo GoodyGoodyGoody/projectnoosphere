@@ -3,7 +3,7 @@
 // cost; appends every call to the spend ledger so it counts toward the cap.
 //   npm run librarian-smoke
 //   npm run librarian-smoke -- --trial  # trials only, production pair, 3 runs
-//   npm run librarian-smoke -- --trial --with-weakened  # plus IDs 9/10 and reason counter
+//   npm run librarian-smoke -- --trial --with-weakened  # IDs 9/10 and reason counter
 import { isAbsolute, join } from "node:path";
 import { selectSmoke } from "../src/librarian/smoke-selection.ts";
 import { matchSmokeDefects, smokeDefectSummary } from "../src/librarian/smoke-defects.ts";

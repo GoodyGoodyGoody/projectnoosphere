@@ -39,7 +39,7 @@ test("trial prompts allow real interfaces while requiring independent checks and
   assert.match(JUDGE_PROMPT, /Reject a no_check when the item names a callable function, module or CLI whose promised behaviour\s+a short offline command could observe directly/);
 });
 
-test("--reviewer-checks selects 8 bad canaries and 10 deterministic current published revisions read-only", async () => {
+test("--reviewer-checks selects 10 bad canaries and 10 deterministic current published revisions read-only", async () => {
   const t = setup();
   try {
     const ids: string[] = [];
@@ -57,7 +57,7 @@ test("--reviewer-checks selects 8 bad canaries and 10 deterministic current publ
       assert.throws(() => selectSmoke(["--reviewer-checks", "--trial"]), /alone/);
       const items = selectTrialItems(ro);
       assert.deepEqual(selectTrialItems(ro), items);
-      assert.equal(items.length, 18);
+      assert.equal(items.length, 20);
       assert.deepEqual(items.filter((i) => i.source === "canary").map((i) => i.id), CANARIES.filter((c) => c.expect === "not_publish").map((c) => c.name));
       // These sequentially generated ids sort in creation order, including timestamp ties.
       const expected = ids.sort().reverse().slice(0, 10);
@@ -79,15 +79,15 @@ test("--reviewer-checks selects 8 bad canaries and 10 deterministic current publ
       })) as [TrialReviewer, TrialReviewer];
       const ledger = new SpendLedger(join(t.dir, "librarian-spend.jsonl"));
       const report = await runReviewerCheckTrial({ items, reviewers, ledger, save: (r) => { saveTrialReport(t.dir, "fixture", r); } });
-      assert.equal(requests.length, 72);
-      assert.equal(report.rows.length, 36);
+      assert.equal(requests.length, 80);
+      assert.equal(report.rows.length, 40);
       assert.equal(report.stoppedBecause, null);
       for (const row of report.rows) { assert.notEqual(row.reviewer, row.judge); assert.deepEqual(row.judgement, judgement); }
       assert.deepEqual(requests.slice(0, 4).map((r) => r.id), [reviewers[0].id, reviewers[1].id, reviewers[1].id, reviewers[0].id]);
       assert.deepEqual(TRIAL_REVIEWERS.map((r) => [r.model, r.effort, r.maxTokens]), [["claude-opus-5-5", "medium", 4000], ["gpt-6-sol", "medium", 4000]]);
       const saved = JSON.parse(readFileSync(join(t.dir, "trials/reviewer-checks/fixture.json"), "utf8"));
       assert.deepEqual(saved, report);
-      assert.equal(readFileSync(ledger.path, "utf8").trim().split("\n").length, 72);
+      assert.equal(readFileSync(ledger.path, "utf8").trim().split("\n").length, 80);
       assert.ok(Math.abs(ledger.monthTotal(report.startedAt.slice(0, 7)) - report.spentUsd) < 1e-10);
       assert.match(trialTable(report), /promise \| run \| expect/);
       assert.match(trialTable(report), /accepts: The independent/);
