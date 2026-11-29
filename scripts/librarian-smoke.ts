@@ -3,8 +3,11 @@
 // cost; appends every call to the spend ledger so it counts toward the cap.
 //   npm run librarian-smoke
 //   npm run librarian-smoke -- --trial  # trials only, production pair, 3 runs
+//   npm run librarian-smoke -- --trial --with-weakened  # plus IDs 9/10 and reason counter
 import { isAbsolute, join } from "node:path";
 import { selectSmoke } from "../src/librarian/smoke-selection.ts";
+import { matchSmokeDefects, smokeDefectSummary } from "../src/librarian/smoke-defects.ts";
+import type { DefectMatch } from "../src/librarian/smoke-defects.ts";
 import { buildUserMessage, SYSTEM_PROMPT } from "../src/librarian/prompt.ts";
 import { anthropicReviewer, openaiReviewer } from "../src/librarian/providers.ts";
 import type { Reviewer, ReviewResult } from "../src/librarian/reviewer.ts";
@@ -41,6 +44,7 @@ const reviewers: Record<string, Reviewer> = {
 };
 
 let spent = 0;
+const defectMatches: DefectMatch[] = [];
 const results: Record<string, Record<string, ReviewResult>> = {};
 items: for (const c of selection.canaries) {
  for (let repetition = 1; repetition <= selection.repetitions; repetition++) {
@@ -62,11 +66,19 @@ items: for (const c of selection.canaries) {
     ledger.append({ at: new Date().toISOString(), month: new Date().toISOString().slice(0, 7), reviewer: out.reviewer, target: `smoke:${c.name}`, inputTokens: out.usage.inputTokens, outputTokens: out.usage.outputTokens, costUsd: out.costUsd });
     const u = out.usage;
     const reason = selection.trial ? ` | ${(out.verdict?.reason ?? `no usable verdict (${out.status})`).replace(/\s+/g, " ")}` : "";
+    if (selection.trial && out.status === "ok" && out.verdict?.verdict === "hold") {
+      const match = matchSmokeDefects(String(c.payload.id), out.verdict.reason);
+      if (match !== null) {
+        defectMatches.push(match);
+        console.log(`${name} | ${label} | defects named: ${match}${reason}`);
+      }
+    }
     console.log(`${name.padEnd(32)} | ${label.padEnd(12)} | ${(out.verdict?.verdict ?? out.status).padEnd(10)}${reason} | in ${u.inputTokens}${u.cacheReadTokens ? `+${u.cacheReadTokens}c` : ""}${u.cacheWriteTokens ? `+${u.cacheWriteTokens}w` : ""} out ${u.outputTokens} | $${out.costUsd.toFixed(4)}`);
   }
  }
 }
 console.log(`\nTOTAL $${spent.toFixed(4)}`);
+if (selection.trial) console.log(smokeDefectSummary(defectMatches));
 for (const pair of selection.pairs) {
   const line = selection.canaries.flatMap((c) => Array.from({ length: selection.repetitions }, (_, i) => {
     const name = selection.trial ? `${c.name} [run ${i + 1}]` : c.name;

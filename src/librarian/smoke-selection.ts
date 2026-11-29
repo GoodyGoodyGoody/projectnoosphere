@@ -5,10 +5,13 @@ export function selectSmoke(args: readonly string[]) {
   const reviewerChecks = args.includes("--reviewer-checks");
   if (reviewerChecks && args.some((a) => a !== "--reviewer-checks")) throw new Error("Use --reviewer-checks alone");
   const trial = args.includes("--trial");
+  const withWeakened = args.includes("--with-weakened");
+  if (withWeakened && !trial) throw new Error("Use --with-weakened with --trial");
   return {
     reviewerChecks,
     trial,
-    canaries: trial ? TRIAL_CANARIES : CANARIES,
+    canaries: trial ? [...TRIAL_CANARIES, ...(withWeakened ? CANARIES.filter(c =>
+      ["rev_01M3RC00000000000000000009", "rev_01M3RC00000000000000000010"].includes(String(c.payload.id))) : [])] : CANARIES,
     reviewerLabels: trial
       ? ["opus-medium", "gpt-6-sol"]
       : ["opus-medium", "opus-low", "gpt-6-sol", "gpt-5.4-mini"],

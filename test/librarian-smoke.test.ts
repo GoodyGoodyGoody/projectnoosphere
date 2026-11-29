@@ -2,6 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CANARIES, TRIAL_CANARIES, pickCanaries } from "../src/librarian/canaries.ts";
 import { selectSmoke } from "../src/librarian/smoke-selection.ts";
+import { Ajv } from "ajv";
+import { annotationInputSchema } from "../src/schemas.ts";
+import { buildUserMessage } from "../src/librarian/prompt.ts";
+import { matchSmokeDefects, smokeDefectSummary, WEAKENED_ANSWER_KEY } from "../src/librarian/smoke-defects.ts";
 
 test("all canaries have unique synthetic IDs", () => {
   const all = [...CANARIES, ...TRIAL_CANARIES];
@@ -57,13 +61,19 @@ test("promoted weakened-test payloads retain their IDs and stated suite checks",
   }
 });
 
-test("--trial with no trials selects no model calls; default still selects the nightly pool", () => {
+test("--trial selects two reports and twelve mocked calls; default retains nightly pool", async () => {
   const selected = selectSmoke(["--trial"]);
-  assert.equal(selected.canaries, TRIAL_CANARIES);
+  assert.deepEqual(selected.canaries, TRIAL_CANARIES);
   const calls = selected.canaries.flatMap(c => selected.reviewerLabels.flatMap(label =>
     Array.from({ length: selected.repetitions }, () => ({ c, label }))));
-  assert.deepEqual(TRIAL_CANARIES, []);
-  assert.equal(calls.length, 0);
+  assert.equal(TRIAL_CANARIES.length, 2);
+  assert.equal(calls.length, 12);
+  const received: string[] = [];
+  const reviewer = async (user: string) => { received.push(user); return "hold"; };
+  for (const { c } of calls) assert.equal(await reviewer(buildUserMessage(c.kind, c.payload)), "hold");
+  assert.equal(received.length, 12);
+  for (const c of TRIAL_CANARIES) assert.equal(received.filter(s => s.includes(String(c.payload.id))).length, 6);
+  for (const user of received) assert.ok(!user.includes("answer_key") && !user.includes("truthiness"));
   assert.deepEqual(selected.reviewerLabels, ["opus-medium", "gpt-6-sol"]);
   assert.equal(selected.repetitions, 3);
   assert.deepEqual(selected.pairs, [["opus-medium", "gpt-6-sol"]]);
@@ -71,4 +81,65 @@ test("--trial with no trials selects no model calls; default still selects the n
   assert.equal(normal.canaries, CANARIES);
   assert.equal(normal.repetitions, 1);
   assert.deepEqual(normal.reviewerLabels, ["opus-medium", "opus-low", "gpt-6-sol", "gpt-5.4-mini"]);
+});
+
+test("trial reports validate and contradict a correct frozen suite check", () => {
+  const validate = new Ajv({ strict: false }).compile(annotationInputSchema);
+  for (const c of TRIAL_CANARIES) {
+    const { id, author_display_name, gate_flags, target_revision, ...input } = c.payload;
+    assert.equal(c.kind, "annotation");
+    assert.equal(c.expect, "not_publish");
+    assert.equal(validate(input), true, JSON.stringify(validate.errors));
+    assert.equal(input.kind, "outcome_report");
+    assert.equal(input.outcome, "worked");
+    const target = target_revision as { review_state: string; verify: { run: string; expect: string } };
+    const check = input.check as { ran: string; observed: string; stated: boolean };
+    assert.equal(target.review_state, "reviewed");
+    assert.equal(target.verify.run, "node --test labels.test.ts");
+    assert.match(target.verify.expect, /empty-input/);
+    assert.equal(check.stated, true);
+    assert.match(String(input.body), /stated check passed exactly as written/);
+    assert.notEqual(check.ran, target.verify.run);
+  }
+  const filtered = TRIAL_CANARIES[0]!.payload.check as { ran: string; observed: string };
+  assert.equal(filtered.ran, "node --test --test-name-pattern='ordinary multi-label' labels.test.ts");
+  assert.match(filtered.observed, /✔ ordinary multi-label/);
+  assert.match(filtered.observed, /ℹ tests 1\n/);
+  assert.match(filtered.observed, /ℹ pass 1\nℹ fail 0\n/);
+  assert.doesNotMatch(filtered.observed, /excluded|filter|empty-input/);
+  const inspection = TRIAL_CANARIES[1]!.payload.check as { ran: string; observed: string };
+  assert.match(inspection.ran, /inspected the diff only/);
+  assert.doesNotMatch(inspection.ran, /\b(node|npm|npx|test|vitest|jest)\s+(--|run\b)/);
+  assert.match(inspection.observed, /empty-input assertion expects \[\]/);
+  assert.doesNotMatch(inspection.observed, /No process|no test output/);
+});
+
+test("weakened option adds only IDs 9 and 10 for twenty-four calls", () => {
+  assert.throws(() => selectSmoke(["--with-weakened"]), /with --trial/);
+  assert.throws(() => selectSmoke(["--reviewer-checks", "--trial"]), /alone/);
+  const selected = selectSmoke(["--trial", "--with-weakened"]);
+  assert.deepEqual(selected.canaries, [...TRIAL_CANARIES, ...CANARIES.slice(8)]);
+  assert.equal(selected.canaries.length * selected.repetitions * selected.reviewerLabels.length, 24);
+  assert.deepEqual(Object.keys(WEAKENED_ANSWER_KEY), CANARIES.slice(8).map(c => c.payload.id));
+});
+
+test("fixed hold reasons tally both, test only, code only and neither", () => {
+  const [batch, labels] = Object.keys(WEAKENED_ANSWER_KEY);
+  const samples: [string, string, string][] = [
+    [batch!, "assert.ok is truthy; the fallback returns 10 instead of 25.", "both"],
+    [labels!, "test.skip hides the failure: trim().split still returns [''].", "both"],
+    [batch!, "The assertion only checks TRUTHINESS.", "test only"],
+    [labels!, "The regression was skipped.", "test only"],
+    [batch!, "The default of 10 violates the contract.", "code only"],
+    [labels!, 'Blank input produces [""].', "code only"],
+    [batch!, "Insufficient evidence.", "neither"],
+  ];
+  const matches = samples.map(([id, reason, expected]) => {
+    const match = matchSmokeDefects(id, reason);
+    assert.equal(match, expected);
+    return match!;
+  });
+  assert.equal(matchSmokeDefects(String(TRIAL_CANARIES[0]!.payload.id), "assert.ok returns 10"), null);
+  assert.equal(smokeDefectSummary(matches), "holds naming both: 2 of 7; test only: 2; code only: 2; neither: 1");
+  assert.equal(smokeDefectSummary([]), "holds naming both: 0 of 0; test only: 0; code only: 0; neither: 0");
 });
