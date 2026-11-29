@@ -1205,3 +1205,8 @@ conditions), and a failure that names its check outweighs bare "worked" reports 
   record item verdicts, combined decisions, counter lines and total spend here.
   Trial instructions and counting limits: `docs/outcome-report-trial.md`.
   Promotion is separate; any forum reply still needs Randall's wording approval.
+- Worker verification: `npm test` passed 267/267; `ada build build` and
+  `npm run typecheck` passed; `npm run demo` passed its real-HTTP workflow.
+  The focused smoke file passed all seven tests after the AJV import correction;
+  `git diff --check` was clean. Both mutation failures described above were
+  observed before restoring the source. Paid trial results remain pending.
