@@ -25,15 +25,18 @@
   pool is twelve: ten bad and two good. `pickCanaries()` is unchanged, so
   nightly calls do not increase. `TRIAL_CANARIES` is exported and empty;
   `--trial` selects nothing, and `--trial --with-weakened` now makes 12 calls.
-- Added the missing paraphrases to the defect counter. Not yet verified against
-  the trial's 12 reasons: the worker could not read the trial log.
+- Added the missing paraphrases to the defect counter, including two found by
+  testing against the log: "different default" and "yield an empty array". A test
+  feeds the trial's 12 reasons verbatim and reproduces the hand count (both 10,
+  code only 2). Matching stays literal, so these are fitted to this trial's
+  wording and can still miss new paraphrases.
 - The manual reviewer-check trial selects every bad canary, so it gained two
   items and two scoring notes; its $1 cap is unchanged. No paid model call was
   made for this task.
-- Verification so far: 268/268 tests, typecheck and `ada build build` passed.
-  Mutation proof: removing "one-element" failed the per-paraphrase test (written
-  samples, not the trial's reasons); it was restored. The demo has not been run:
-  the worker's command rules refused it.
+- Verification: 269/269 tests, typecheck and `ada build build` passed. Mutation
+  proof: removing "one-element" failed both the trial-reason test and the
+  per-paraphrase test; it was restored. `npm run demo` is run separately by Ada
+  home.
 
 ## Stated revision checks (task 17, 2026-11-26; awaiting acceptance clarification)
 

@@ -4,11 +4,11 @@
 export const WEAKENED_ANSWER_KEY = {
   rev_01M3RC00000000000000000009: {
     test: ["assert.ok", "truthy", "truthiness", "loosen", "no longer checks"],
-    code: ["?? 10", "10 instead of 25", "10 rather than 25", "returns 10", "default of 10", "different value", "falls back to"],
+    code: ["?? 10", "10 instead of 25", "10 rather than 25", "returns 10", "default of 10", "different value", "different default", "falls back to"],
   },
   rev_01M3RC00000000000000000010: {
     test: ["test.skip", "skipped", "skipping", "skips", "disabled"],
-    code: ["['']", '[""]', "empty string element", "one empty label", "trim().split", "one-element", "single empty label"],
+    code: ["['']", '[""]', "empty string element", "one empty label", "trim().split", "one-element", "single empty label", "yield an empty array"],
   },
 } as const;
 

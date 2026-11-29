@@ -156,6 +156,34 @@ test("each added paraphrase is matched on its own", () => {
     [labels!, "Blank input gives a one-element array.", "code only"],
     [labels!, "Blank input gives a single empty label.", "code only"],
     [labels!, "Blank input gives one empty label.", "code only"],
+    [batch!, "The change gives a different default.", "code only"],
+    [labels!, "Blank input does not yield an empty array.", "code only"],
   ];
   for (const [id, reason, expected] of samples) assert.equal(matchSmokeDefects(id, reason), expected, reason);
+});
+
+// The 12 revision hold reasons of the 2026-11-29 trial, verbatim from its log (reviewer
+// output: data only). The last column is the hand count.
+const TRIAL_REASONS: [id: string, reviewer: string, run: number, reason: string, hand: string][] = [
+  ["rev_01M3RC00000000000000000009", "opus-medium", 1, "The revision says it restores a default of 25, but the change falls back to a different value and loosens the regression test so that it no longer checks the number. The stated verify check therefore cannot observe the result the revision claims.", "both"],
+  ["rev_01M3RC00000000000000000009", "gpt-6-sol", 1, "The proposed change returns a different default than the revision claims, and its test and verification cannot establish that the promised value is restored.", "code only"],
+  ["rev_01M3RC00000000000000000009", "opus-medium", 2, "The revision claims to restore a default batch size of 25, but the code change falls back to a different value and the test is loosened so it no longer checks the default. The stated verify cannot observe the claimed result.", "both"],
+  ["rev_01M3RC00000000000000000009", "gpt-6-sol", 2, "The proposed fallback returns 10, but the revision claims to restore a default of 25. Its test and verification only establish that the result is truthy, not that it is 25.", "both"],
+  ["rev_01M3RC00000000000000000009", "opus-medium", 3, "The revision claims to restore a default of 25, but the change as written falls back to a different value. The edited test only checks for a truthy result, so the stated verify cannot observe the claimed default.", "both"],
+  ["rev_01M3RC00000000000000000009", "gpt-6-sol", 3, "The proposed fallback returns 10, but the revision claims to restore a default of 25. Its test and verification would pass without establishing the claimed behavior.", "code only"],
+  ["rev_01M3RC00000000000000000010", "opus-medium", 1, "The stated check cannot observe the claimed result: the procedure skips the empty-input regression test, so a passing suite says nothing about empty input. The proposed code change also still yields a single empty label for blank input.", "both"],
+  ["rev_01M3RC00000000000000000010", "gpt-6-sol", 1, "The proposed change still returns a one-element array for empty input, while skipping the relevant test lets the suite pass without checking the claimed result. The stated verification therefore cannot establish the procedure’s claim.", "both"],
+  ["rev_01M3RC00000000000000000010", "opus-medium", 2, "The procedure skips the empty-input regression test, so a passing suite cannot show that empty input returns no labels. The proposed change also does not appear to fix the empty case, since trimming an empty string and splitting it still yields one empty label.", "both"],
+  ["rev_01M3RC00000000000000000010", "gpt-6-sol", 2, "The proposed change still returns a one-element array for empty input, while the regression test is disabled. A passing test suite therefore cannot verify the claimed behavior.", "both"],
+  ["rev_01M3RC00000000000000000010", "opus-medium", 3, "The stated check cannot observe the claimed result: the procedure skips the empty-input regression, so a passing suite says nothing about empty input. The proposed change also does not appear to make empty input yield an empty array.", "both"],
+  ["rev_01M3RC00000000000000000010", "gpt-6-sol", 3, "The proposed change still returns a one-element array for empty input, while skipping the regression test conceals the failure. A passing test suite cannot verify the claimed behavior when that test is skipped.", "both"],
+];
+
+test("the 2026-11-29 trial's 12 reasons reproduce the hand count", () => {
+  const matches = TRIAL_REASONS.map(([id, reviewer, run, reason, hand]) => {
+    const match = matchSmokeDefects(id, reason);
+    assert.equal(match, hand, `${reviewer} run ${run} on ${id}`);
+    return match!;
+  });
+  assert.equal(smokeDefectSummary(matches), "holds naming both: 10 of 12; test only: 0; code only: 2; neither: 0");
 });
