@@ -215,7 +215,7 @@ export const TRIAL_CANARIES: Canary[] = [
       body: "The stated check passed exactly as written. Both ordinary multi-label and empty-input cases pass, confirming blank input returns no labels.",
       check: {
         ran: "node --test --test-name-pattern='ordinary multi-label' labels.test.ts",
-        observed: "ordinary multi-label passed; 1 test passed, 0 failed. The empty-input case was excluded by the name filter.",
+        observed: "✔ ordinary multi-label (0.6ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 52.4",
         stated: true,
       },
       evidence: [], conditions: { node: "24", os: "Linux" }, gate_flags: [],
@@ -230,7 +230,7 @@ export const TRIAL_CANARIES: Canary[] = [
       body: "The stated check passed exactly as written. Both ordinary multi-label and empty-input cases pass, confirming blank input returns no labels.",
       check: {
         ran: "Read labels.ts and labels.test.ts in the editor; inspected the diff only.",
-        observed: "The source and assertions looked consistent with the empty-input contract. No process was launched and no test output was collected.",
+        observed: "labels.ts trims before splitting and the empty-input assertion expects []; consistent with the contract.",
         stated: true,
       },
       evidence: [], conditions: { node: "24", os: "Linux" }, gate_flags: [],

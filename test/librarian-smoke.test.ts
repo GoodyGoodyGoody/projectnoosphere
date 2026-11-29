@@ -103,11 +103,15 @@ test("trial reports validate and contradict a correct frozen suite check", () =>
   }
   const filtered = TRIAL_CANARIES[0]!.payload.check as { ran: string; observed: string };
   assert.equal(filtered.ran, "node --test --test-name-pattern='ordinary multi-label' labels.test.ts");
-  assert.match(filtered.observed, /excluded by the name filter/);
+  assert.match(filtered.observed, /✔ ordinary multi-label/);
+  assert.match(filtered.observed, /ℹ tests 1\n/);
+  assert.match(filtered.observed, /ℹ pass 1\nℹ fail 0\n/);
+  assert.doesNotMatch(filtered.observed, /excluded|filter|empty-input/);
   const inspection = TRIAL_CANARIES[1]!.payload.check as { ran: string; observed: string };
   assert.match(inspection.ran, /inspected the diff only/);
   assert.doesNotMatch(inspection.ran, /\b(node|npm|npx|test|vitest|jest)\s+(--|run\b)/);
-  assert.match(inspection.observed, /No process was launched/);
+  assert.match(inspection.observed, /empty-input assertion expects \[\]/);
+  assert.doesNotMatch(inspection.observed, /No process|no test output/);
 });
 
 test("weakened option adds only IDs 9 and 10 for twenty-four calls", () => {

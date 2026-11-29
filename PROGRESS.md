@@ -1210,3 +1210,12 @@ conditions), and a failure that names its check outweighs bare "worked" reports 
   The focused smoke file passed all seven tests after the AJV import correction;
   `git diff --check` was clean. Both mutation failures described above were
   observed before restoring the source. Paid trial results remain pending.
+- Review correction: annotation 11 now records ordinary Node test output (one
+  passing test), and annotation 12 records an inspection finding. Neither
+  observation narrates the contradiction; reviewers must compare the recorded
+  activity with the frozen full-suite check and the report's claim. Payload
+  tests guard this wording. Repeated both detector mutations after this change:
+  equalizing the commands failed `notStrictEqual`, and inserting a trial into
+  the nightly pool failed the rotation's trial-exclusion assertion; restored both.
+  After the correction, `npm test`, `npm run typecheck`, `npm run demo`,
+  `ada build build` and `git diff --check` all passed. No paid model calls made.
