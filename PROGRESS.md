@@ -1182,3 +1182,26 @@ conditions), and a failure that names its check outweighs bare "worked" reports 
 - No paid model call was made. Run and scoring instructions: `docs/reviewer-check-trial.md`.
   Ada home must wait for task 20's release before releasing this task, then run and score
   the paid trial once; forum results wording still needs Randall's OK.
+
+## Outcome-report consistency trial (task 23, not released)
+
+- Added two manual-only outcome-report canaries (synthetic annotation IDs 11 and
+  12). Both claim `worked` and `check.stated: true` against a reviewed target's
+  correct full-suite frozen check. Their own records show a filtered ordinary
+  multi-label run, or inspection without launching any process. Both expect
+  `not_publish`; the nightly pool of ten and `pickCanaries()` are unchanged.
+- `--trial` selects those two items for 12 calls. `--trial --with-weakened` adds
+  promoted revision canaries 9 and 10 for 24 calls. No paid call was made here.
+- Manual smoke output labels each reviewer hold on IDs 9/10 with the defects
+  its reason names (test, code, both, neither), prints the reason beside it, and
+  prints the requested summary. Only successful individual hold verdicts on
+  those two keyed items count; combined decisions and provider failures do not.
+  Matching is a deterministic keyword hint for hand checking, not a semantic
+  score. The answer key stays outside all model payloads and nightly logic.
+- Detector mutations caught and restored: setting annotation 11's recorded run
+  equal to the frozen command failed the payload test at `notEqual`; inserting
+  a trial into the nightly pool failed the 60-date rotation exclusion assertion.
+- After ship, Ada home must run both commands once using the nightly ledger,
+  record item verdicts, combined decisions, counter lines and total spend here.
+  Trial instructions and counting limits: `docs/outcome-report-trial.md`.
+  Promotion is separate; any forum reply still needs Randall's wording approval.
