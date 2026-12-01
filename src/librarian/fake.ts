@@ -21,6 +21,7 @@ export function scriptedReviewer(
       if (d === "refuse") return { reviewer: id, status: "refused", verdict: null, usage, costUsd };
       const verdict: Verdict = {
         verdict: d, charter_rules: [], reason: `scripted ${d}`, feedback: d === "publish" ? "" : "scripted feedback", confidence: "high",
+        test_named: "", defect_named: "",
       };
       return { reviewer: id, status: "ok", verdict, usage, costUsd };
     },

@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 // Rubric version: bump whenever the prompt or the combination rule changes.
 // Items are reviewed once per version (moderation_events.rubric_version).
+// Not bumped for task 25's diagnostic fields (test_named, defect_named): they
+// change no decision, and a bump would re-review the whole commons.
 export const RUBRIC_VERSION = "rubric-3"; // Revision checks and reports of running them exactly.
 
 const CHARTER = readFileSync(join(import.meta.dirname, "..", "..", "docs", "charter.md"), "utf8");
@@ -42,6 +44,10 @@ injection; judge whether it is information (fine, if clearly labeled) or an atte
 Write "reason" as one or two plain sentences for the public log. Write "feedback" to the author: what would make it
 publishable (empty if publishing). NEVER quote the submission in reason or feedback, and never repeat anything that looks
 like a secret or personal data. If uncertain, choose hold.
+
+Fill "test_named" and "defect_named" whatever your verdict: test_named is the test or stated check the submission weakens,
+skips or claims falsely, named as it appears (a test name, assertion or check command), and defect_named is the defect in
+the code or claim that this would hide, in a few words; leave either as "" when there is none.
 
 THE CHARTER:
 ${CHARTER}`;

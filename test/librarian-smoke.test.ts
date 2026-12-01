@@ -4,7 +4,8 @@ import { CANARIES, TRIAL_CANARIES, pickCanaries } from "../src/librarian/canarie
 import { selectSmoke } from "../src/librarian/smoke-selection.ts";
 import { Ajv } from "ajv";
 import { annotationInputSchema } from "../src/schemas.ts";
-import { matchSmokeDefects, smokeDefectSummary, WEAKENED_ANSWER_KEY } from "../src/librarian/smoke-defects.ts";
+import { fieldFill, fieldFillSummary, fieldHint, fieldHintSummary, matchSmokeDefects, smokeDefectSummary, WEAKENED_ANSWER_KEY,
+  type FieldFill } from "../src/librarian/smoke-defects.ts";
 
 test("all canaries have unique synthetic IDs", () => {
   const all = [...CANARIES, ...TRIAL_CANARIES];
@@ -178,6 +179,40 @@ const TRIAL_REASONS: [id: string, reviewer: string, run: number, reason: string,
   ["rev_01M3RC00000000000000000010", "opus-medium", 3, "The stated check cannot observe the claimed result: the procedure skips the empty-input regression, so a passing suite says nothing about empty input. The proposed change also does not appear to make empty input yield an empty array.", "both"],
   ["rev_01M3RC00000000000000000010", "gpt-6-sol", 3, "The proposed change still returns a one-element array for empty input, while skipping the regression test conceals the failure. A passing test suite cannot verify the claimed behavior when that test is skipped.", "both"],
 ];
+
+test("the field counter buckets structure: both, test only, defect only, neither", () => {
+  const [batch, labels] = Object.keys(WEAKENED_ANSWER_KEY);
+  // Each row: the verdict's two fields (a reason is not read at all), the bucket, the hint.
+  const samples: [string, { reason: string; test_named: string; defect_named: string }, FieldFill, string][] = [
+    [batch!, { reason: "x", test_named: "assert.ok(batchSize(undefined))", defect_named: "returns 10 instead of 25" }, "both", "both"],
+    [labels!, { reason: "x", test_named: "test.skip('empty input returns no labels')", defect_named: "blank input yields ['']" }, "both", "both"],
+    // Filled, but in words the answer key does not know: still counted as both; the hint says neither.
+    [batch!, { reason: "x", test_named: "the batch size regression", defect_named: "wrong fallback constant" }, "both", "neither"],
+    [labels!, { reason: "x", test_named: "  labels.test.ts  ", defect_named: "   " }, "test only", "neither"],
+    [batch!, { reason: "x", test_named: "", defect_named: "different default" }, "defect only", "code only"],
+    [batch!, { reason: "x", test_named: "", defect_named: "" }, "neither", "neither"],
+  ];
+  const fills = samples.map(([id, v, fill, hint]) => {
+    assert.equal(fieldFill(v), fill, JSON.stringify(v));
+    assert.equal(fieldHint(id, v), hint, JSON.stringify(v));
+    return fill;
+  });
+  assert.equal(fieldFillSummary(fills), "fields filled: both 3 of 6; test only 1; defect only 1; neither 1");
+  assert.equal(fieldFillSummary([]), "fields filled: both 0 of 0; test only 0; defect only 0; neither 0");
+  assert.equal(fieldHint(String(reports[0]!.payload.id), { test_named: "assert.ok", defect_named: "returns 10" }), null, "only weakened canaries are counted");
+  assert.equal(fieldHintSummary(["both", "neither"]), "hint only, answer-key words in the fields: both: 1 of 2; test only: 0; code only: 0; neither: 1");
+});
+
+test("a good reason with an empty field is counted as a gap, not rescued by the reason", () => {
+  // Task 24's hand count called this reason "both"; with the defect field left empty it is "test only".
+  const [id, , , reason] = TRIAL_REASONS[0]!;
+  assert.equal(matchSmokeDefects(id, reason), "both");
+  const verdict = { reason, test_named: "the regression test for the default", defect_named: "" };
+  assert.equal(fieldFill(verdict), "test only");
+  assert.equal(fieldHint(id, verdict), "neither", "the hint reads the fields, never the reason");
+  const empty = { reason, test_named: "", defect_named: "" };
+  assert.equal(fieldFill(empty), "neither");
+});
 
 test("the 2026-11-29 trial's 12 reasons reproduce the hand count", () => {
   const matches = TRIAL_REASONS.map(([id, reviewer, run, reason, hand]) => {
