@@ -37,8 +37,23 @@ those, so the counter checks structure and an empty field shows as a real gap.
 - Verification: see the task checkpoint. Mutation proof: putting `test_named` into
   `publicReason()` failed the public-reason test; making a missing field a hold
   failed the parser and decision tests. Both restored.
-- Paid trial (Ada home, before ship; 12 calls, about $0.20): pending. Record the
-  field counts here against task 24's hand count (both 10 of 12).
+- Paid trial, run by Ada home about 14:20 UTC on 2026-12-01 from the task branch:
+  `npm run librarian-smoke -- --trial --with-weakened`; 12 calls, $0.1014, exit 0.
+  All 6 runs (rev 9 ×3, rev 10 ×3) were held by both reviewers (opus-medium and
+  gpt-6-sol).
+  - Fields filled: both 12 of 12; test only 0; defect only 0; neither 0. Task 24
+    counted the same items as both 1 of 12 by keywords on the reason, and 10 of 12
+    by hand.
+  - Hint line: answer-key words in the fields: both 0 of 12; code only 10;
+    neither 2. The literal lists miss even precise field text, which is why they
+    stay a labeled hint only.
+  - Examples: rev 9, gpt-6-sol: test_named `assert.equal(batchSize(undefined), 25)`,
+    defect_named "Omitted batch size defaults to 10 instead of 25". Rev 10,
+    opus-medium: test_named "empty input returns no labels", defect_named
+    "parseLabels('') still returns [''] after trim".
+  - For rev 9 both reviewers named the original strict assertion that the
+    revision loosened, not its truthy replacement: a correct reading of "the test
+    it weakens".
 
 ## Report-layer canary trial and promotion (task 24, 2026-11-29)
 
