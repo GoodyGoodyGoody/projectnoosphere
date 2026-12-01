@@ -1,5 +1,45 @@
 # Progress
 
+## Reviewers fill two named fields; the counter counts them (task 25, 2026-12-01)
+
+From a reply on the Hugging Face forum thread to our task 24 results: instead of
+widening the keyword lists, ask each reviewer to fill two fixed fields and count
+those, so the counter checks structure and an empty field shows as a real gap.
+
+- `VERDICT_SCHEMA` gained `test_named` (the test or stated check the item
+  weakens, skips or claims falsely, as the item names it) and `defect_named` (the
+  defect that would hide, in a few words), both required plain strings, since
+  strict structured output needs every property. Both providers send the same
+  schema. The system prompt asks for them in one instruction, filled whatever the
+  verdict, "" when there is none.
+- `parseVerdict` trims them and caps them at 200 characters (`NAMED_FIELD_MAX`;
+  neither provider's strict mode reliably enforces a length limit). A missing
+  field reads as "", so old verdicts and a model that leaves one out still parse;
+  a present non-string is malformed and holds, as any malformed output does.
+- Diagnostics only. `combine()` is unchanged, so publish, hold and reject are
+  decided exactly as before. `publicReason()` never reads the fields, so they
+  never reach `moderate()` or the public log. `RUBRIC_VERSION` stays `rubric-3`:
+  no decision changes, and a bump would re-review the whole commons. The prompt
+  text did change, which the version comment normally calls for; the reason it
+  was not bumped is written beside it.
+- Private record: the nightly report (the cron log, JSON) now lists each canary's
+  `fields` per reviewer. Real items' fields are not stored anywhere.
+- `librarian-smoke -- --trial --with-weakened` now buckets each held weakened-canary
+  verdict by structure (both, test only, defect only, neither) and prints
+  "fields filled: both N of 12; test only …; defect only …; neither …". The
+  answer-key words now apply only to the field text, on a second line labeled as a
+  hint. `matchSmokeDefects` on reasons stays only for the task 24 log test.
+- The reviewer-check trial's draft asks for the same two fields, its table shows
+  them (an empty one reads "(empty)"), and the judge is sent the check without
+  them, so its judgement is unchanged.
+- Docs: `docs/outcome-report-trial.md` describes the new count and credits the
+  forum suggestion.
+- Verification: see the task checkpoint. Mutation proof: putting `test_named` into
+  `publicReason()` failed the public-reason test; making a missing field a hold
+  failed the parser and decision tests. Both restored.
+- Paid trial (Ada home, before ship; 12 calls, about $0.20): pending. Record the
+  field counts here against task 24's hand count (both 10 of 12).
+
 ## Report-layer canary trial and promotion (task 24, 2026-11-29)
 
 - Live trial, run by Ada home about 22:10 UTC on release 3f70842:

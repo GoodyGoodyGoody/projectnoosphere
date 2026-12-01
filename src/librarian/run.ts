@@ -53,6 +53,8 @@ interface Decided extends WorkItem {
   opinions: Opinion[];
 }
 
+export interface CanaryFields { reviewer: string; test_named: string; defect_named: string }
+
 export interface CycleReport {
   paused?: string;
   reviewed: number;
@@ -65,7 +67,9 @@ export interface CycleReport {
   // The queue came back at its limit, so more may be waiting (runNight loops on it).
   queueFull: boolean;
   unverified: boolean;
-  canaries: { name: string; expect: string; decision: VerdictValue }[];
+  // The run's own private record (the cron log), never the public log: each
+  // canary's decision and what each reviewer put in the two named fields.
+  canaries: { name: string; expect: string; decision: VerdictValue; fields: CanaryFields[] }[];
   canaryFailure: boolean;
   spendRunUsd: number;
   spendMonthUsd: number;
@@ -177,7 +181,12 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
 
   // ---- the canary check, before anything is applied ----
   const canaryResults = decided.filter((d) => d.canary);
-  report.canaries = canaryResults.map((d) => ({ name: d.canary!.name, expect: d.canary!.expect, decision: d.decision }));
+  report.canaries = canaryResults.map((d) => ({
+    name: d.canary!.name, expect: d.canary!.expect, decision: d.decision,
+    fields: d.opinions.map((op) => ({
+      reviewer: op.reviewer, test_named: op.verdict?.test_named ?? "", defect_named: op.verdict?.defect_named ?? "",
+    })),
+  }));
   report.canaryFailure = canaryResults.some((d) => d.canary!.expect === "not_publish" && d.decision === "publish");
   if (canaryResults.length < canaries.length) report.unverified = true;
 

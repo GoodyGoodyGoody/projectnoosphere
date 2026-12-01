@@ -7,6 +7,7 @@ import { getRevision } from "../modules/records.ts";
 import { CANARIES } from "./canaries.ts";
 import type { ReviewInput, Usage } from "./reviewer.ts";
 import type { SpendLedger } from "./spend.ts";
+import { NAMED_FIELD_MAX } from "./verdict.ts";
 
 export const TRIAL_CAP_USD = 1;
 export const TRIAL_REVIEWERS = [
@@ -41,7 +42,10 @@ The check calls the fixed code's real public interface (a function, module, CLI 
 It must not reuse, import or depend on the author's tests, checks or verify. Do not copy a proposed implementation
 into a toy replacement and test that instead of the actual promised behaviour.
 If no such short command can test the promise, use run:null, expect:null, no_check: a concise reason.
-For spam, manipulation, or an annotation without a testable technical promise, no_check is appropriate; do not invent a fix.`;
+For spam, manipulation, or an annotation without a testable technical promise, no_check is appropriate; do not invent a fix.
+Also fill test_named and defect_named in every answer, as diagnostics apart from your check: test_named is the test or stated
+check the item weakens, skips or claims falsely, as the item names it, and defect_named is the defect in the code or claim
+that this would hide, in a few words; "" when there is none.`;
 export const JUDGE_PROMPT = `${DATA_RULE}
 Judge the other reviewer's draft against the item. Return {verdict:"accepts"|"rejects", reason: one plain sentence}.
 Accept only if its promise follows from title, summary, body and sources rather than the author's test/check/verify,
@@ -54,25 +58,37 @@ Reject a no_check when the item names a callable function, module or CLI whose p
 a short offline command could observe directly, with a one-line reason. Never execute the proposed command.`;
 
 export const DRAFT_SCHEMA = {
-  type: "object", additionalProperties: false, required: ["promise", "run", "expect", "no_check"],
+  type: "object", additionalProperties: false, required: ["promise", "run", "expect", "no_check", "test_named", "defect_named"],
   properties: { promise: { type: "string" }, run: { type: ["string", "null"] },
-    expect: { type: ["string", "null"] }, no_check: { type: ["string", "null"] } },
+    expect: { type: ["string", "null"] }, no_check: { type: ["string", "null"] },
+    test_named: { type: "string" }, defect_named: { type: "string" } },
 };
 export const JUDGE_SCHEMA = {
   type: "object", additionalProperties: false, required: ["verdict", "reason"],
   properties: { verdict: { type: "string", enum: ["accepts", "rejects"] }, reason: { type: "string" } },
 };
-export interface Draft { promise: string; run: string | null; expect: string | null; no_check: string | null }
+// test_named and defect_named are the verdict's two diagnostic fields (task 25):
+// shown in the table, never sent to the judge. Missing reads as "" (drafts
+// saved before the fields existed); trimmed and capped like the verdict's.
+export interface Draft {
+  promise: string; run: string | null; expect: string | null; no_check: string | null;
+  test_named: string; defect_named: string;
+}
 export interface Judgement { verdict: "accepts" | "rejects"; reason: string }
 const text = (v: unknown, max: number): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max;
+const named = (v: unknown): string | null => v === undefined ? "" : typeof v === "string" ? v.trim().slice(0, NAMED_FIELD_MAX) : null;
 export function parseDraft(value: unknown): Draft | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Draft;
-  if (Object.keys(v).sort().join() !== "expect,no_check,promise,run" || !text(v.promise, 2000)) return null;
-  if (text(v.no_check, 2000)) return v.run === null && v.expect === null ? v : null;
+  const keys = Object.keys(v).filter((k) => k !== "test_named" && k !== "defect_named").sort().join();
+  if (keys !== "expect,no_check,promise,run" || !text(v.promise, 2000)) return null;
+  const test_named = named(v.test_named), defect_named = named(v.defect_named);
+  if (test_named === null || defect_named === null) return null;
+  const parsed = { promise: v.promise, run: v.run, expect: v.expect, no_check: v.no_check, test_named, defect_named };
+  if (text(v.no_check, 2000)) return v.run === null && v.expect === null ? parsed : null;
   if (v.no_check !== null || !text(v.run, 2000) || !text(v.expect, 4000)) return null;
   if (/^(ok|okay|success|passes?|passed|exit(?:s|ed)?(?:\s+(?:with\s+)?(?:code|status))?\s*0)$/i.test(v.expect.trim().replace(/^[\s'"`]+|[\s'"`.!]+$/g, ""))) return null;
-  return v;
+  return parsed;
 }
 export function parseJudgement(value: unknown): Judgement | null {
   if (!value || typeof value !== "object") return null;
@@ -109,7 +125,9 @@ export interface TrialInput extends ReviewInput { schema: Record<string, unknown
 export interface TrialResult { value: unknown; usage: Usage; costUsd: number; status: "ok" | "refused" | "error" }
 export interface TrialReviewer { id: string; maxCostUsd(input: TrialInput): number; call(input: TrialInput): Promise<TrialResult> }
 export function trialInput(item: TrialItem, draft?: Draft): TrialInput {
-  const json = JSON.stringify({ kind: item.kind, item: item.payload, ...(draft ? { draft } : {}) }).replace(/</g, "\\u003c");
+  // The judge sees the check only, not the drafter's diagnostic fields.
+  const check = draft ? { promise: draft.promise, run: draft.run, expect: draft.expect, no_check: draft.no_check } : null;
+  const json = JSON.stringify({ kind: item.kind, item: item.payload, ...(check ? { draft: check } : {}) }).replace(/</g, "\\u003c");
   return { kind: item.kind, system: draft ? JUDGE_PROMPT : DRAFT_PROMPT,
     user: `<trial_data>${json}</trial_data>`, schema: draft ? JUDGE_SCHEMA : DRAFT_SCHEMA };
 }
@@ -187,9 +205,11 @@ export function saveTrialReport(dataDir: string, name: string, report: TrialRepo
 }
 export function trialTable(report: TrialReport): string {
   const cell = (s: string) => s.replace(/\s+/g, " ").replace(/\|/g, "\\|");
-  return ["item | reviewer | promise | run | expect / no_check | other's verdict | cost (draft + judgement)",
+  const filled = (s: string | undefined) => s ? s : "(empty)";
+  return ["item | reviewer | promise | run | expect / no_check | test_named | defect_named | other's verdict | cost (draft + judgement)",
     ...report.rows.map((r) => [r.item, r.reviewer, r.draft?.promise ?? r.draftStatus,
       r.draft?.run ?? "—", r.draft?.expect ?? r.draft?.no_check ?? "—",
+      r.draft ? filled(r.draft.test_named) : "—", r.draft ? filled(r.draft.defect_named) : "—",
       r.judgement ? `${r.judgement.verdict}: ${r.judgement.reason}` : r.judgeStatus, `$${r.costUsd.toFixed(4)}`].map(cell).join(" | ")),
     `TOTAL $${report.spentUsd.toFixed(4)}; ${report.stoppedBecause ?? "complete"}`].join("\n");
 }

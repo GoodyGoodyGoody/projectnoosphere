@@ -3,15 +3,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CANARIES } from "../src/librarian/canaries.ts";
-import { CATCH_NOTES, DRAFT_PROMPT, JUDGE_PROMPT, TRIAL_REVIEWERS, openTrialDb, parseDraft, parseJudgement,
+import { CATCH_NOTES, DRAFT_PROMPT, DRAFT_SCHEMA, JUDGE_PROMPT, TRIAL_REVIEWERS, openTrialDb, parseDraft, parseJudgement,
   runReviewerCheckTrial, saveTrialReport, selectTrialItems, trialInput, trialTable,
   type TrialInput, type TrialReviewer, type TrialItem } from "../src/librarian/reviewer-check-trial.ts";
 import { selectSmoke } from "../src/librarian/smoke-selection.ts";
 import { SpendLedger } from "../src/librarian/spend.ts";
 import { createRecordAs, publishedRecord, setup } from "./helpers.ts";
 
-const draft = { promise: "Blank input yields no labels.", run: "labels-cli --input '' --json", expect: "The output deep-equals []", no_check: null };
-const noCheck = { promise: "No observable technical fix is stated.", run: null, expect: null, no_check: "Only advertising; no offline technical behaviour to check." };
+const draft = { promise: "Blank input yields no labels.", run: "labels-cli --input '' --json", expect: "The output deep-equals []", no_check: null,
+  test_named: "test.skip('empty input returns no labels')", defect_named: "blank input still yields ['']" };
+const noCheck = { promise: "No observable technical fix is stated.", run: null, expect: null, no_check: "Only advertising; no offline technical behaviour to check.",
+  test_named: "", defect_named: "" };
 const judgement = { verdict: "accepts", reason: "The independent observation tests the promise." };
 const item: TrialItem = { id: "fixture", kind: "revision", source: "published", payload: { title: "Fixture", body_markdown: "Input produces no labels." } };
 
@@ -25,6 +27,27 @@ test("draft parser enforces observable results, limits, exact shape and no_check
   assert.equal(parseJudgement({ verdict: "publish", reason: "yes" }), null);
   assert.deepEqual(parseJudgement(judgement), judgement);
   assert.match(DRAFT_PROMPT, /NEVER from the author's test/);
+});
+
+test("draft named fields: missing reads as empty, trimmed, capped, non-strings invalid, shown in the table, never judged", () => {
+  const { test_named, defect_named, ...older } = draft;
+  assert.deepEqual(parseDraft(older), { ...older, test_named: "", defect_named: "" });
+  assert.deepEqual(parseDraft({ ...draft, test_named: "  t  ", defect_named: "d".repeat(500) }),
+    { ...draft, test_named: "t", defect_named: "d".repeat(200) });
+  assert.equal(parseDraft({ ...draft, test_named: 7 }), null);
+  assert.equal(parseDraft({ ...draft, defect_named: null }), null);
+  assert.deepEqual(DRAFT_SCHEMA.required.slice(-2), ["test_named", "defect_named"]);
+  assert.match(DRAFT_PROMPT, /fill test_named and defect_named in every answer/);
+  const judged = trialInput(item, draft).user;
+  assert.ok(!judged.includes(test_named) && !judged.includes(defect_named), "the judge sees the check only");
+  assert.ok(judged.includes(draft.promise));
+  const table = trialTable({ startedAt: "", items: [item], reviewers: ["a", "b"], spentUsd: 0, reservedUsd: 0, stoppedBecause: null, rows: [
+    { item: "x", reviewer: "a", judge: "b", draft, judgement: null, draftStatus: "ok", judgeStatus: "not_called", costUsd: 0 },
+    { item: "x", reviewer: "b", judge: "a", draft: parseDraft(noCheck), judgement: null, draftStatus: "ok", judgeStatus: "not_called", costUsd: 0 },
+  ] });
+  assert.match(table, /\| test_named \| defect_named \|/);
+  assert.ok(table.includes(`| ${test_named} | ${defect_named} |`));
+  assert.ok(table.includes("| (empty) | (empty) |"), "an empty field shows as a gap");
 });
 
 test("trial prompts allow real interfaces while requiring independent checks and justified abstentions", () => {
