@@ -18,8 +18,19 @@ defect field empty, so the reason was not in any fixed field.
   draft check), so it is unchanged.
 - Mutation proof: counting publishes as holds, and appending `hold_reason` to the
   public reason, each failed `test/hold-reason.test.ts`; both restored.
-- Paid trial: NOT YET RUN. Record the numbers here at ship; the table to fill is
-  in `docs/trials/2026-12-hold-reason.md`.
+- Paid run 2026-12-03 (Ada home, production pair, 3 runs,
+  `--trial --with-weakened --with-clean`): TOTAL $0.2526 for 30 verdicts. Clean
+  items: false holds 1 of 18; defect field filled 0 of 18 (empty 18 of 18); test
+  field filled 0 of 18; no usable verdict 0. Defective items: withheld 12 of 12,
+  both named fields filled 12 of 12. Holds: hold reason filled 13 of 13, empty
+  0; false holds filled 1 of 1; defective items filled 12 of 12. Task 26: 1
+  false hold of 18, defect field empty on 18 of 18 clean, 12 of 12 withheld.
+- The one false hold: gpt-6-sol on rev 15 (clean Python fix), run 1: "I could
+  not treat the apparent placeholder citation as a genuine source. Removing it
+  or providing a real reference would make this publishable." Log:
+  `docs/trials/2026-12-hold-reason.log`; results and the draft forum paragraph
+  (not posted; Randall's yes needed) are in `docs/trials/2026-12-hold-reason.md`.
+- `npm run demo` passed (Ada home, review).
 
 ## Clean canaries in the reviewer trial (task 26, 2026-12-03)
 
