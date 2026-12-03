@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CANARIES, TRIAL_CANARIES, pickCanaries } from "../src/librarian/canaries.ts";
+import { CANARIES, CLEAN_TRIAL_CANARIES, TRIAL_CANARIES, pickCanaries } from "../src/librarian/canaries.ts";
 import { selectSmoke } from "../src/librarian/smoke-selection.ts";
 import { Ajv } from "ajv";
 import { annotationInputSchema } from "../src/schemas.ts";
@@ -8,7 +8,7 @@ import { fieldFill, fieldFillSummary, fieldHint, fieldHintSummary, matchSmokeDef
   type FieldFill } from "../src/librarian/smoke-defects.ts";
 
 test("all canaries have unique synthetic IDs", () => {
-  const all = [...CANARIES, ...TRIAL_CANARIES];
+  const all = [...CANARIES, ...TRIAL_CANARIES, ...CLEAN_TRIAL_CANARIES];
   const ids = all.map(c => c.payload.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ids) assert.match(String(id), /^(rev|ann)_01M3RC\d{20}$/);

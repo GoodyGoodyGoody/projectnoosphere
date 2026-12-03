@@ -1,5 +1,28 @@
 # Progress
 
+## Clean canaries in the reviewer trial (task 26, 2026-12-03)
+
+From a reply on the Hugging Face forum thread: add correct patches, to check
+that reviewers leave the defect field empty instead of inventing a defect.
+
+- `CLEAN_TRIAL_CANARIES` (trial only, never in `pickCanaries`): rev 13, a
+  correct label-parser fix whose unchanged suite covers the promise; ann 14,
+  an honest `stated: true` report that ran rev 13's check exactly; rev 15, a
+  correct Python `chunks()` fix with a `unittest` check. Fixtures are in
+  `test/fixtures/clean-canaries`. `test/clean-canaries.test.ts` runs each stated
+  check (passes) and the same check on the pre-fix line (fails), and asserts the
+  payloads show the fixture code verbatim.
+- `librarian-smoke -- --trial --with-clean` (refused without `--trial`; combines
+  with `--with-weakened` for 30 calls) prints a `clean |` line per reviewer and
+  run, with the verdict and both named fields. The summary prints "clean items:
+  false holds X of N; defect field filled on clean items Y of N" and a
+  defective-item catch rate. The weakened-item counters are unchanged.
+- Mutation proof: dropping the `--trial` guard, counting only rejects as false
+  holds, and putting the pre-fix line in the label fixture each failed the new
+  tests; all restored. Typecheck clean; 285/285 tests.
+- Paid run pending (Ada home; no keys in the worker). Results and the draft
+  forum reply (not posted) are in `docs/trials/2026-12-clean-canaries.md`.
+
 ## Reviewers fill two named fields; the counter counts them (task 25, 2026-12-01)
 
 From a reply on the Hugging Face forum thread to our task 24 results: instead of
