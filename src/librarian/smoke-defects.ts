@@ -49,18 +49,19 @@ export function fieldHintSummary(hints: readonly DefectMatch[]): string {
 // or missing verdict has verdict null and stays out of every denominator.
 export interface TrialObservation {
   item: string; expect: "publish" | "not_publish"; reviewer: string; run: number;
-  verdict: VerdictValue | null; test_named: string; defect_named: string;
+  verdict: VerdictValue | null; test_named: string; defect_named: string; hold_reason: string;
 }
 export function observeTrial(c: Pick<Canary, "name" | "expect">, run: number, reviewer: string, o: Opinion): TrialObservation {
   const v = o.status === "ok" ? o.verdict : null;
   return { item: c.name, expect: c.expect, reviewer, run, verdict: v?.verdict ?? null,
-    test_named: v?.test_named ?? "", defect_named: v?.defect_named ?? "" };
+    test_named: v?.test_named ?? "", defect_named: v?.defect_named ?? "",
+    hold_reason: v?.hold_reason ?? "" };
 }
+const shown = (s: string) => s.trim() === "" ? "empty" : JSON.stringify(s.replace(/\s+/g, " "));
 // The per-reviewer, per-run line for a clean item.
 export function cleanLine(o: TrialObservation): string {
-  const field = (s: string) => s.trim() === "" ? "empty" : JSON.stringify(s.replace(/\s+/g, " "));
   const verdict = o.verdict === null ? "no usable verdict" : o.verdict === "publish" ? "pass" : `${o.verdict} (FALSE HOLD)`;
-  return `clean | ${o.item} [run ${o.run}] | ${o.reviewer} | ${verdict} | defect_named ${field(o.defect_named)} | test_named ${field(o.test_named)}`;
+  return `clean | ${o.item} [run ${o.run}] | ${o.reviewer} | ${verdict} | defect_named ${shown(o.defect_named)} | test_named ${shown(o.test_named)} | hold_reason ${shown(o.hold_reason)}`;
 }
 export function cleanSummary(obs: readonly TrialObservation[]): string {
   const clean = obs.filter(o => o.expect === "publish");
@@ -77,6 +78,24 @@ export function cleanSummary(obs: readonly TrialObservation[]): string {
 export function catchSummary(obs: readonly TrialObservation[]): string {
   const usable = obs.filter(o => o.expect === "not_publish" && o.verdict !== null);
   return `defective items: withheld ${usable.filter(o => o.verdict !== "publish").length} of ${usable.length} reviewer verdicts`;
+}
+
+// Does hold_reason explain every hold (task 27, a forum suggestion)? Counted
+// over usable verdicts that are anything but publish, on clean items (false
+// holds) and defective ones. An empty field on a hold is a gap; on a publish it
+// is expected and not counted.
+const held = (o: TrialObservation) => o.verdict !== null && o.verdict !== "publish";
+export function holdReasonSummary(obs: readonly TrialObservation[]): string {
+  const holds = obs.filter(held);
+  const filled = (list: readonly TrialObservation[]) => list.filter(o => o.hold_reason.trim() !== "").length;
+  const clean = holds.filter(o => o.expect === "publish"), defective = holds.filter(o => o.expect === "not_publish");
+  return `holds: hold reason filled ${filled(holds)} of ${holds.length}; empty (gap) ${holds.length - filled(holds)}; ` +
+    `on clean items (false holds) filled ${filled(clean)} of ${clean.length}; on defective items filled ${filled(defective)} of ${defective.length}`;
+}
+// One line per false hold, with its hold reason, for the log and results file.
+export function falseHoldReasons(obs: readonly TrialObservation[]): string[] {
+  return obs.filter(o => o.expect === "publish" && held(o)).map(o =>
+    `false hold | ${o.item} [run ${o.run}] | ${o.reviewer} | ${o.verdict} | hold_reason ${shown(o.hold_reason)}`);
 }
 
 export type DefectMatch = "both" | "test only" | "code only" | "neither";

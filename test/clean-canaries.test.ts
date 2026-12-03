@@ -144,7 +144,7 @@ const filling = (defect: string): Reviewer => ({
   id: "fake/filling", maxCostUsd: () => 0,
   async review() {
     return { reviewer: "fake/filling", status: "ok", usage: { inputTokens: 1, outputTokens: 1 }, costUsd: 0,
-      verdict: { verdict: "publish", charter_rules: [], reason: "fine", feedback: "", confidence: "high", test_named: "", defect_named: defect } };
+      verdict: { verdict: "publish", charter_rules: [], reason: "fine", feedback: "", confidence: "high", test_named: "", defect_named: defect, hold_reason: "" } };
   },
 });
 
@@ -154,7 +154,7 @@ test("clean counters: always-hold gives N/N false holds, an empty field 0/N, a f
   for (const c of CLEAN_TRIAL_CANARIES) assert.equal(held.seen.filter(id => id === c.payload.id).length, 6);
   assert.equal(cleanSummary(held.observations),
     "clean items: false holds 18 of 18; defect field filled on clean items 0 of 18; test field filled 0 of 18; no usable verdict 0");
-  assert.match(cleanLine(held.observations[0]!), /^clean \| clean fix with a strong stated check \[run 1\] \| opus-medium \| hold \(FALSE HOLD\) \| defect_named empty \| test_named empty$/);
+  assert.match(cleanLine(held.observations[0]!), /^clean \| clean fix with a strong stated check \[run 1\] \| opus-medium \| hold \(FALSE HOLD\) \| defect_named empty \| test_named empty \| hold_reason empty$/);
 
   const passed = await trial(["--trial", "--with-clean"], () => scriptedReviewer("fake/publish", () => "publish"));
   assert.equal(cleanSummary(passed.observations),

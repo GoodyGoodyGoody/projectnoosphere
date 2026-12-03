@@ -7,7 +7,8 @@
 //   npm run librarian-smoke -- --trial --with-clean     # 3 clean items: false holds, invented defects
 import { isAbsolute, join } from "node:path";
 import { selectSmoke } from "../src/librarian/smoke-selection.ts";
-import { catchSummary, cleanLine, cleanSummary, fieldFill, fieldFillSummary, fieldHint, fieldHintSummary, observeTrial }
+import { catchSummary, cleanLine, cleanSummary, falseHoldReasons, fieldFill, fieldFillSummary, fieldHint, fieldHintSummary,
+  holdReasonSummary, observeTrial }
   from "../src/librarian/smoke-defects.ts";
 import type { DefectMatch, FieldFill, TrialObservation } from "../src/librarian/smoke-defects.ts";
 import { buildUserMessage, SYSTEM_PROMPT } from "../src/librarian/prompt.ts";
@@ -97,6 +98,7 @@ console.log(`\nTOTAL $${spent.toFixed(4)}`);
 if (selection.trial) {
   console.log(`${fieldFillSummary(fills)}\n${fieldHintSummary(hints)}\n${catchSummary(observations)}`);
   if (selection.canaries.some(c => c.expect === "publish")) console.log(cleanSummary(observations));
+  console.log([holdReasonSummary(observations), ...falseHoldReasons(observations)].join("\n"));
 }
 for (const pair of selection.pairs) {
   const line = selection.canaries.flatMap((c) => Array.from({ length: selection.repetitions }, (_, i) => {

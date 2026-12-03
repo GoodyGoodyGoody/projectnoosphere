@@ -61,6 +61,12 @@ weakened-item counters above are unchanged. Suggested on the Hugging Face forum
 thread: a defect field filled on clean items would measure verbosity, not defects.
 Results: `docs/trials/2026-12-clean-canaries.md`.
 
+Each verdict also carries `hold_reason` (task 27, suggested on the same forum
+thread): what the reviewer could not verify and what would change its mind,
+empty on publish. The summary prints "holds: hold reason filled X of N; empty
+(gap) …" over every non-publish verdict on clean and defective items, then each
+false hold's text. Results: `docs/trials/2026-12-hold-reason.md`.
+
 Record each item's reviewer verdicts, combined decisions, summary line and total
 spend in `PROGRESS.md`. A publish decision needs follow-up review before any
 promotion. Any forum reply
