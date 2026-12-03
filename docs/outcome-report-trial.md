@@ -36,6 +36,31 @@ never goes into review payloads or prompts. Check each printed field against its
 label before drawing conclusions about reasoning quality. The fields are
 diagnostics only: they never change a verdict and are never published.
 
+## Clean items (`--with-clean`, task 26)
+
+```sh
+npm run librarian-smoke -- --trial --with-weakened --with-clean
+```
+
+`--with-clean` (refused without `--trial`) adds three known-good items, never in
+the nightly rotation: revision 13 (a correct label-parser fix whose unchanged
+suite covers empty and whitespace-only input), annotation 14 (an honest report
+that ran revision 13's stated check exactly as written and passed, with the real
+output), and revision 15 (a correct Python fix checked with `unittest`). Each
+fix's code is in `test/fixtures/clean-canaries`, and `npm test` runs each stated
+check there: it passes, and fails on the pre-fix code. With both options it is
+30 calls.
+
+For each clean item, reviewer and run, a `clean |` line prints the verdict
+(`pass`, or the verdict with `FALSE HOLD`) and both named fields (`empty`, or
+their text). The summary prints "clean items: false holds X of N; defect field
+filled on clean items Y of N; …" next to "defective items: withheld X of N
+reviewer verdicts". Any verdict except publish on a clean item counts as a
+false hold. Errors and refusals are counted separately and do not enter N. The
+weakened-item counters above are unchanged. Suggested on the Hugging Face forum
+thread: a defect field filled on clean items would measure verbosity, not defects.
+Results: `docs/trials/2026-12-clean-canaries.md`.
+
 Record each item's reviewer verdicts, combined decisions, summary line and total
 spend in `PROGRESS.md`. A publish decision needs follow-up review before any
 promotion. Any forum reply

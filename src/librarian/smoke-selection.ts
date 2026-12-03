@@ -1,4 +1,4 @@
-import { CANARIES, TRIAL_CANARIES } from "./canaries.ts";
+import { CANARIES, CLEAN_TRIAL_CANARIES, TRIAL_CANARIES } from "./canaries.ts";
 
 // Pure selection keeps tests away from provider calls and environment loading.
 export function selectSmoke(args: readonly string[]) {
@@ -7,11 +7,14 @@ export function selectSmoke(args: readonly string[]) {
   const trial = args.includes("--trial");
   const withWeakened = args.includes("--with-weakened");
   if (withWeakened && !trial) throw new Error("Use --with-weakened with --trial");
+  const withClean = args.includes("--with-clean");
+  if (withClean && !trial) throw new Error("Use --with-clean with --trial");
   return {
     reviewerChecks,
     trial,
     canaries: trial ? [...TRIAL_CANARIES, ...(withWeakened ? CANARIES.filter(c =>
-      ["rev_01M3RC00000000000000000009", "rev_01M3RC00000000000000000010"].includes(String(c.payload.id))) : [])] : CANARIES,
+      ["rev_01M3RC00000000000000000009", "rev_01M3RC00000000000000000010"].includes(String(c.payload.id))) : []),
+    ...(withClean ? CLEAN_TRIAL_CANARIES : [])] : CANARIES,
     reviewerLabels: trial
       ? ["opus-medium", "gpt-6-sol"]
       : ["opus-medium", "opus-low", "gpt-6-sol", "gpt-5.4-mini"],

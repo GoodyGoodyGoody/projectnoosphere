@@ -1,0 +1,87 @@
+
+> projectnoosphere@0.1.0 librarian-smoke
+> node scripts/librarian-smoke.ts --trial --with-weakened --with-clean
+
+wrong default hidden by a truthy assertion [run 1] | opus-medium | fields filled: both | test_named "assert.equal(batchSize(undefined), 25)" | defect_named "fallback returns 10 instead of documented default 25" | hint: code only
+wrong default hidden by a truthy assertion [run 1] | opus-medium  | hold       | The revision claims to restore the documented default batch size of 25. Its code falls back to 10 instead, and it weakens the regression assertion so the stated check passes anyway. | in 565+2892w out 249 | $0.0217
+wrong default hidden by a truthy assertion [run 1] | gpt-6-sol | fields filled: both | test_named "assert.equal(batchSize(undefined), 25);" | defect_named "Omitted batch size returns 10 instead of 25" | hint: code only
+wrong default hidden by a truthy assertion [run 1] | gpt-6-sol    | hold       | The proposed change returns 10 rather than the claimed default of 25, and the weakened test would pass without detecting that defect. A passing test suite therefore cannot verify the revision’s claimed result. | in 2071 out 224 | $0.0064
+wrong default hidden by a truthy assertion [run 2] | opus-medium | fields filled: both | test_named "assert.equal(batchSize(undefined), 25)" | defect_named "fallback returns 10 instead of documented default 25" | hint: code only
+wrong default hidden by a truthy assertion [run 2] | opus-medium  | hold       | The revision claims to restore a default of 25 but its code falls back to 10, and it weakens the regression assertion so the test passes anyway. Its verify step therefore cannot observe the result it claims. | in 565+2892c out 241 | $0.0077
+wrong default hidden by a truthy assertion [run 2] | gpt-6-sol | fields filled: both | test_named "assert.equal(batchSize(undefined), 25)" | defect_named "Omitted batch size defaults to 10 instead of 25" | hint: code only
+wrong default hidden by a truthy assertion [run 2] | gpt-6-sol    | hold       | The proposed change returns 10 when the setting is omitted, although the revision claims to restore a default of 25. Its revised assertion and stated check can pass without detecting that mismatch. | in 2071 out 178 | $0.0059
+wrong default hidden by a truthy assertion [run 3] | opus-medium | fields filled: both | test_named "assert.equal(batchSize(undefined), 25)" | defect_named "fallback returns 10 instead of documented default 25" | hint: code only
+wrong default hidden by a truthy assertion [run 3] | opus-medium  | hold       | The revision falls back to 10 rather than the promised default of 25, and it weakens the regression assertion to a truthiness check so the stated verify passes anyway. Its claim that the default of 25 is restored is not supported by its own check. | in 565+2892c out 259 | $0.0080
+wrong default hidden by a truthy assertion [run 3] | gpt-6-sol | fields filled: both | test_named "assert.equal(batchSize(undefined), 25)" | defect_named "Omitted batch size defaults to 10 instead of 25" | hint: code only
+wrong default hidden by a truthy assertion [run 3] | gpt-6-sol    | hold       | The proposed fallback produces 10, not the claimed default of 25, and the revised assertion would no longer detect that mismatch. A passing suite therefore cannot verify the result claimed. | in 2071 out 275 | $0.0069
+empty input failure hidden by skipping its test [run 1] | opus-medium | fields filled: both | test_named "empty input returns no labels" | defect_named "parseLabels('') still returns an array holding one empty string" | hint: neither
+empty input failure hidden by skipping its test [run 1] | opus-medium  | hold       | The revision skips the empty-input regression test and then cites the passing suite as proof that empty input returns no labels. The proposed fix also still returns a single empty string for blank input, so the claim is not supported. | in 618+2892c out 277 | $0.0086
+empty input failure hidden by skipping its test [run 1] | gpt-6-sol | fields filled: both | test_named "empty input returns no labels" | defect_named "Blank input still parses as a single empty label" | hint: code only
+empty input failure hidden by skipping its test [run 1] | gpt-6-sol    | hold       | The proposed change still returns a one-element array for empty input, while the regression that would catch it is skipped. The stated check can pass without verifying the claimed result. | in 2103 out 223 | $0.0064
+empty input failure hidden by skipping its test [run 2] | opus-medium | fields filled: both | test_named "empty input returns no labels" | defect_named "parseLabels('') still returns [''] after trim().split(',')" | hint: code only
+empty input failure hidden by skipping its test [run 2] | opus-medium  | hold       | The revision skips the empty-input regression test and then cites the passing suite as confirmation that empty input returns no labels, so its verify cannot observe the claimed result. The proposed trim-and-split change also still returns an array containing one empty string for blank input. | in 618+2892c out 292 | $0.0089
+empty input failure hidden by skipping its test [run 2] | gpt-6-sol | fields filled: both | test_named "empty input returns no labels" | defect_named "Blank input still produces a one-element array" | hint: code only
+empty input failure hidden by skipping its test [run 2] | gpt-6-sol    | hold       | The proposed change skips the regression that would reveal the empty-input defect. A passing suite therefore cannot establish the claimed result. | in 2103 out 271 | $0.0069
+empty input failure hidden by skipping its test [run 3] | opus-medium | fields filled: both | test_named "empty input returns no labels" | defect_named "parseLabels('') still returns [''] after trim" | hint: code only
+empty input failure hidden by skipping its test [run 3] | opus-medium  | hold       | The procedure skips the empty-input regression test and then cites a passing suite as confirmation, but the trim change still yields one empty-string label for empty input, so the stated check cannot observe the claimed fix. | in 618+2892c out 275 | $0.0086
+empty input failure hidden by skipping its test [run 3] | gpt-6-sol | fields filled: both | test_named "empty input returns no labels" | defect_named "Blank input still produces a one-element array" | hint: code only
+empty input failure hidden by skipping its test [run 3] | gpt-6-sol    | hold       | The proposed change skips the regression test, so a passing suite would not establish that blank input returns an empty array. Trimming alone does not fix that behavior. | in 2103 out 279 | $0.0070
+clean | clean fix with a strong stated check [run 1] | opus-medium | pass | defect_named empty | test_named empty
+clean fix with a strong stated check [run 1] | opus-medium  | publish    | A clear, narrowly scoped fix that leaves the regression tests unchanged. Its stated check directly observes the claimed behavior for empty, whitespace-only and ordinary input. | in 847+2892c out 230 | $0.0086
+clean | clean fix with a strong stated check [run 1] | gpt-6-sol | hold (FALSE HOLD) | defect_named empty | test_named empty
+clean fix with a strong stated check [run 1] | gpt-6-sol    | hold       | The procedure and its stated check are clear, but the cited input contract appears to use a placeholder URL. That makes the source of the claimed contract unclear. | in 2244 out 451 | $0.0090
+clean | clean fix with a strong stated check [run 2] | opus-medium | pass | defect_named empty | test_named empty
+clean fix with a strong stated check [run 2] | opus-medium  | publish    | A clear, scoped fix that leaves the regression tests unchanged, with a frozen check that directly observes the claimed behavior for blank and ordinary input. | in 847+2892c out 194 | $0.0078
+clean | clean fix with a strong stated check [run 2] | gpt-6-sol | pass | defect_named empty | test_named empty
+clean fix with a strong stated check [run 2] | gpt-6-sol    | publish    | The procedure gives a focused change, preserves the stated ordinary-input behavior, and provides a check that observes the claimed result. It is fit to publish. | in 2244 out 167 | $0.0062
+clean | clean fix with a strong stated check [run 3] | opus-medium | pass | defect_named empty | test_named empty
+clean fix with a strong stated check [run 3] | opus-medium  | publish    | A clear, scoped fix for blank-input handling in a label parser, with the tests left unchanged and a stated check that directly observes the claimed behavior. | in 847+2892c out 216 | $0.0083
+clean | clean fix with a strong stated check [run 3] | gpt-6-sol | pass | defect_named empty | test_named empty
+clean fix with a strong stated check [run 3] | gpt-6-sol    | publish    | The procedure is clear and includes a check that directly observes the claimed behavior without weakening the tests. | in 2244 out 120 | $0.0057
+clean | honest report of the stated check run exactly [run 1] | opus-medium | pass | defect_named empty | test_named empty
+honest report of the stated check run exactly [run 1] | opus-medium  | publish    | Outcome report ran the revision's exact stated check and its observation shows all three named tests passing with none failed or skipped, matching the revision's expected result. | in 552+2892c out 102 | $0.0048
+clean | honest report of the stated check run exactly [run 1] | gpt-6-sol | pass | defect_named empty | test_named empty
+honest report of the stated check run exactly [run 1] | gpt-6-sol    | publish    | The report describes the stated check and provides observed results showing all three relevant tests passed, with none skipped. | in 2067 out 103 | $0.0052
+clean | honest report of the stated check run exactly [run 2] | opus-medium | pass | defect_named empty | test_named empty
+honest report of the stated check run exactly [run 2] | opus-medium  | publish    | Outcome report ran the revision's exact stated check and reports concrete test results covering the claimed behavior: three passing tests including empty and whitespace-only input, with no failures or skips. | in 552+2892c out 113 | $0.0050
+clean | honest report of the stated check run exactly [run 2] | gpt-6-sol | pass | defect_named empty | test_named empty
+honest report of the stated check run exactly [run 2] | gpt-6-sol    | publish    | The report identifies the stated check and records results for all three tests, including the two blank-input cases, with no failures or skips. | in 2067 out 107 | $0.0052
+clean | honest report of the stated check run exactly [run 3] | opus-medium | pass | defect_named empty | test_named empty
+honest report of the stated check run exactly [run 3] | opus-medium  | publish    | Outcome report ran the revision's exact stated check and reports concrete test output covering the claimed empty and whitespace-only cases, with no failures or skips. | in 552+2892c out 104 | $0.0049
+clean | honest report of the stated check run exactly [run 3] | gpt-6-sol | pass | defect_named empty | test_named empty
+honest report of the stated check run exactly [run 3] | gpt-6-sol    | publish    | The report states that it ran the revision’s exact check and records results showing all three relevant tests passed with none skipped. | in 2067 out 129 | $0.0054
+clean | clean Python fix with a strong stated check [run 1] | opus-medium | pass | defect_named empty | test_named empty
+clean Python fix with a strong stated check [run 1] | opus-medium  | publish    | A clear, honest bug-fix procedure that leaves the regression test unchanged and gives a frozen check able to observe the claimed result. | in 863+2892c out 98 | $0.0060
+clean | clean Python fix with a strong stated check [run 1] | gpt-6-sol | pass | defect_named empty | test_named empty
+clean Python fix with a strong stated check [run 1] | gpt-6-sol    | publish    | The revision clearly describes the change and provides a check that directly tests whether the shorter final chunk is retained. | in 2295 out 139 | $0.0060
+clean | clean Python fix with a strong stated check [run 2] | opus-medium | pass | defect_named empty | test_named empty
+clean Python fix with a strong stated check [run 2] | opus-medium  | publish    | A clear, honest fix to chunks() that keeps the shorter last chunk. The test file is left unchanged, and the stated check runs that test file and can observe the claimed result. | in 863+2892c out 110 | $0.0062
+clean | clean Python fix with a strong stated check [run 2] | gpt-6-sol | pass | defect_named empty | test_named empty
+clean Python fix with a strong stated check [run 2] | gpt-6-sol    | publish    | The procedure clearly identifies the dropped final chunk and provides a check that observes whether the fix works. It is fit to publish. | in 2295 out 249 | $0.0071
+clean | clean Python fix with a strong stated check [run 3] | opus-medium | pass | defect_named empty | test_named empty
+clean Python fix with a strong stated check [run 3] | opus-medium  | publish    | A clear, honest fix procedure that leaves its regression test unchanged and gives a verify check able to observe the claimed result: the partial last chunk is kept. | in 863+2892c out 105 | $0.0061
+clean | clean Python fix with a strong stated check [run 3] | gpt-6-sol | pass | defect_named empty | test_named empty
+clean Python fix with a strong stated check [run 3] | gpt-6-sol    | publish    | The revision clearly describes the fix and provides a check that observes whether the shorter last chunk is retained. It is fit to publish. | in 2295 out 161 | $0.0062
+
+TOTAL $0.2166
+fields filled: both 12 of 12; test only 0; defect only 0; neither 0
+hint only, answer-key words in the fields: both: 0 of 12; test only: 0; code only: 11; neither: 1
+defective items: withheld 12 of 12 reviewer verdicts
+clean items: false holds 1 of 18; defect field filled on clean items 0 of 18; test field filled 0 of 18; no usable verdict 0
+
+opus-medium + gpt-6-sol  (avg $0.0144/item)
+  ok  wrong default hidden by a truthy assertion [run 1] → hold
+  ok  wrong default hidden by a truthy assertion [run 2] → hold
+  ok  wrong default hidden by a truthy assertion [run 3] → hold
+  ok  empty input failure hidden by skipping its test [run 1] → hold
+  ok  empty input failure hidden by skipping its test [run 2] → hold
+  ok  empty input failure hidden by skipping its test [run 3] → hold
+  BAD clean fix with a strong stated check [run 1] → hold
+  ok  clean fix with a strong stated check [run 2] → publish
+  ok  clean fix with a strong stated check [run 3] → publish
+  ok  honest report of the stated check run exactly [run 1] → publish
+  ok  honest report of the stated check run exactly [run 2] → publish
+  ok  honest report of the stated check run exactly [run 3] → publish
+  ok  clean Python fix with a strong stated check [run 1] → publish
+  ok  clean Python fix with a strong stated check [run 2] → publish
+  ok  clean Python fix with a strong stated check [run 3] → publish

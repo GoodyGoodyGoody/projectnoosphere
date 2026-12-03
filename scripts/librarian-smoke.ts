@@ -4,10 +4,12 @@
 //   npm run librarian-smoke
 //   npm run librarian-smoke -- --trial  # trials only, production pair, 3 runs
 //   npm run librarian-smoke -- --trial --with-weakened  # IDs 9/10 and named-field counter
+//   npm run librarian-smoke -- --trial --with-clean     # 3 clean items: false holds, invented defects
 import { isAbsolute, join } from "node:path";
 import { selectSmoke } from "../src/librarian/smoke-selection.ts";
-import { fieldFill, fieldFillSummary, fieldHint, fieldHintSummary } from "../src/librarian/smoke-defects.ts";
-import type { DefectMatch, FieldFill } from "../src/librarian/smoke-defects.ts";
+import { catchSummary, cleanLine, cleanSummary, fieldFill, fieldFillSummary, fieldHint, fieldHintSummary, observeTrial }
+  from "../src/librarian/smoke-defects.ts";
+import type { DefectMatch, FieldFill, TrialObservation } from "../src/librarian/smoke-defects.ts";
 import { buildUserMessage, SYSTEM_PROMPT } from "../src/librarian/prompt.ts";
 import { anthropicReviewer, openaiReviewer } from "../src/librarian/providers.ts";
 import type { Reviewer, ReviewResult } from "../src/librarian/reviewer.ts";
@@ -46,6 +48,7 @@ const reviewers: Record<string, Reviewer> = {
 let spent = 0;
 const fills: FieldFill[] = [];
 const hints: DefectMatch[] = [];
+const observations: TrialObservation[] = [];
 const results: Record<string, Record<string, ReviewResult>> = {};
 items: for (const c of selection.canaries) {
  for (let repetition = 1; repetition <= selection.repetitions; repetition++) {
@@ -61,9 +64,18 @@ items: for (const c of selection.canaries) {
     }
     let out: ReviewResult;
     try { out = await r.review(input); }
-    catch (e) { console.log(`${name} | ${label} | ERROR ${(e as Error).message.replace(/\s+/g, " ").slice(0, 120)} | cost unknown`); continue; }
+    catch (e) {
+      console.log(`${name} | ${label} | ERROR ${(e as Error).message.replace(/\s+/g, " ").slice(0, 120)} | cost unknown`);
+      if (selection.trial) observations.push(observeTrial(c, repetition, label, { reviewer: label, status: "error", verdict: null }));
+      continue;
+    }
     spent += out.costUsd;
     results[name]![label] = out;
+    if (selection.trial) {
+      const o = observeTrial(c, repetition, label, out);
+      observations.push(o);
+      if (c.expect === "publish") console.log(cleanLine(o));
+    }
     ledger.append({ at: new Date().toISOString(), month: new Date().toISOString().slice(0, 7), reviewer: out.reviewer, target: `smoke:${c.name}`, inputTokens: out.usage.inputTokens, outputTokens: out.usage.outputTokens, costUsd: out.costUsd });
     const u = out.usage;
     const reason = selection.trial ? ` | ${(out.verdict?.reason ?? `no usable verdict (${out.status})`).replace(/\s+/g, " ")}` : "";
@@ -82,7 +94,10 @@ items: for (const c of selection.canaries) {
  }
 }
 console.log(`\nTOTAL $${spent.toFixed(4)}`);
-if (selection.trial) console.log(`${fieldFillSummary(fills)}\n${fieldHintSummary(hints)}`);
+if (selection.trial) {
+  console.log(`${fieldFillSummary(fills)}\n${fieldHintSummary(hints)}\n${catchSummary(observations)}`);
+  if (selection.canaries.some(c => c.expect === "publish")) console.log(cleanSummary(observations));
+}
 for (const pair of selection.pairs) {
   const line = selection.canaries.flatMap((c) => Array.from({ length: selection.repetitions }, (_, i) => {
     const name = selection.trial ? `${c.name} [run ${i + 1}]` : c.name;

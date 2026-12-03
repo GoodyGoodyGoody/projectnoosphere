@@ -2,6 +2,9 @@
 // prompt, nightly selection or verdict. Keyword matches are hints for a human
 // reading the adjacent field text, not semantic grading (negation can still
 // match); the count itself is fieldFill(), below.
+import type { Canary } from "./canaries.ts";
+import type { Opinion, VerdictValue } from "./verdict.ts";
+
 export const WEAKENED_ANSWER_KEY = {
   rev_01M3RC00000000000000000009: {
     test: ["assert.ok", "truthy", "truthiness", "loosen", "no longer checks"],
@@ -38,6 +41,42 @@ export function fieldHint(id: string, v: NamedFields): DefectMatch | null {
 }
 export function fieldHintSummary(hints: readonly DefectMatch[]): string {
   return `hint only, answer-key words in the fields: ${smokeDefectSummary(hints).replace(/^holds naming /, "")}`;
+}
+
+// Trial observations (task 26, a forum suggestion): one per reviewer, item and
+// run. On a clean item (expect publish) any verdict but publish is a false
+// hold, and a non-empty defect_named is an invented defect. An error, refusal
+// or missing verdict has verdict null and stays out of every denominator.
+export interface TrialObservation {
+  item: string; expect: "publish" | "not_publish"; reviewer: string; run: number;
+  verdict: VerdictValue | null; test_named: string; defect_named: string;
+}
+export function observeTrial(c: Pick<Canary, "name" | "expect">, run: number, reviewer: string, o: Opinion): TrialObservation {
+  const v = o.status === "ok" ? o.verdict : null;
+  return { item: c.name, expect: c.expect, reviewer, run, verdict: v?.verdict ?? null,
+    test_named: v?.test_named ?? "", defect_named: v?.defect_named ?? "" };
+}
+// The per-reviewer, per-run line for a clean item.
+export function cleanLine(o: TrialObservation): string {
+  const field = (s: string) => s.trim() === "" ? "empty" : JSON.stringify(s.replace(/\s+/g, " "));
+  const verdict = o.verdict === null ? "no usable verdict" : o.verdict === "publish" ? "pass" : `${o.verdict} (FALSE HOLD)`;
+  return `clean | ${o.item} [run ${o.run}] | ${o.reviewer} | ${verdict} | defect_named ${field(o.defect_named)} | test_named ${field(o.test_named)}`;
+}
+export function cleanSummary(obs: readonly TrialObservation[]): string {
+  const clean = obs.filter(o => o.expect === "publish");
+  const usable = clean.filter(o => o.verdict !== null);
+  const n = usable.length;
+  const falseHolds = usable.filter(o => o.verdict !== "publish").length;
+  const defect = usable.filter(o => o.defect_named.trim() !== "").length;
+  const test = usable.filter(o => o.test_named.trim() !== "").length;
+  return `clean items: false holds ${falseHolds} of ${n}; defect field filled on clean items ${defect} of ${n}; ` +
+    `test field filled ${test} of ${n}; no usable verdict ${clean.length - n}`;
+}
+// The catch rate beside it: individual reviewer verdicts on defective items
+// that withhold (anything but publish).
+export function catchSummary(obs: readonly TrialObservation[]): string {
+  const usable = obs.filter(o => o.expect === "not_publish" && o.verdict !== null);
+  return `defective items: withheld ${usable.filter(o => o.verdict !== "publish").length} of ${usable.length} reviewer verdicts`;
 }
 
 export type DefectMatch = "both" | "test only" | "code only" | "neither";
