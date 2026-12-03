@@ -20,8 +20,17 @@ that reviewers leave the defect field empty instead of inventing a defect.
 - Mutation proof: dropping the `--trial` guard, counting only rejects as false
   holds, and putting the pre-fix line in the label fixture each failed the new
   tests; all restored. Typecheck clean; 285/285 tests.
-- Paid run pending (Ada home; no keys in the worker). Results and the draft
-  forum reply (not posted) are in `docs/trials/2026-12-clean-canaries.md`.
+- Paid run 2026-12-03 (Ada home, production pair, 3 runs,
+  `--trial --with-weakened --with-clean`): TOTAL $0.2166 for 30 calls. Clean
+  items: false holds 1 of 18; defect field filled 0 of 18; test field filled
+  0 of 18; no usable verdict 0. Defective items (rev 9, 10): withheld 12 of 12,
+  both fields filled 12 of 12. Combined: clean published 8 of 9, defective held
+  6 of 6. The one false hold was gpt-6-sol on rev 13 run 1, over the item's
+  placeholder (`example.com`) contract URL, with its defect field empty; opus
+  published rev 13 in all 3 runs. Log: `docs/trials/2026-12-clean-canaries.log`
+  (`.gitignore` now keeps `docs/trials/*.log`). Results and the draft forum
+  reply (not posted; Randall's yes needed) are in
+  `docs/trials/2026-12-clean-canaries.md`.
 
 ## Reviewers fill two named fields; the counter counts them (task 25, 2026-12-01)
 

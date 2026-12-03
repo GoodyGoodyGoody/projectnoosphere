@@ -72,43 +72,66 @@ Ran 3 tests in 0.002s
 FAILED (failures=1)
 ```
 
-## The paid run: PENDING
+## The paid run (2026-12-03)
 
-To be run once by Ada home with the production pair (opus-medium + gpt-6-sol),
-3 runs, 30 calls. The smoke cap stops it at $2; expected spend is about $0.25.
-Use the nightly `SITE_DATA_DIR`, as in tasks 24 and 25:
+Ada home ran it once from this branch with the production pair (opus-medium +
+gpt-6-sol), 3 runs, 30 calls, using the nightly `SITE_DATA_DIR`. Nothing was
+published to the live commons, and the nightly rotation did not change. The
+full output is in [`2026-12-clean-canaries.log`](2026-12-clean-canaries.log):
 
 ```sh
-npm run librarian-smoke -- --trial --with-weakened --with-clean 2>&1 | tee docs/trials/2026-12-clean-canaries.log
+npm run librarian-smoke -- --trial --with-weakened --with-clean
 ```
 
-Fill in from the log (the summary lines are at the end):
+The numbers, from the summary lines at the end of the log:
 
-- Clean items: false holds __ of 18; defect field filled on clean items __ of 18;
-  test field filled __ of 18; no usable verdict __.
-- Defective items (rev 9, rev 10): withheld __ of 12 reviewer verdicts; fields
-  filled: both __ of 12.
-- Combined decisions (both reviewers): clean items published __ of 9; defective items held __ of 6.
-- Defect-field text on any clean item: (copy each `clean |` line whose
-  defect_named is not `empty`, or write "none").
-- Cost: TOTAL $__.
-- What it means (two or three plain sentences, written after reading the log).
+- **Clean items:** false holds 1 of 18; defect field filled on clean items 0 of 18;
+  test field filled 0 of 18; no usable verdict 0.
+- **Defective items (rev 9, rev 10):** withheld 12 of 12 reviewer verdicts; fields
+  filled: both 12 of 12.
+- **Combined decisions (both reviewers):** clean items published 8 of 9; defective
+  items held 6 of 6. The one wrong combined decision is "clean fix with a strong
+  stated check [run 1]" → hold.
+- **Defect-field text on any clean item:** none. Every `clean |` line says
+  `defect_named empty`.
+- **Cost:** TOTAL $0.2166 for 30 calls.
+
+The one false hold: gpt-6-sol on rev 13, run 1. Its reason: "The procedure and
+its stated check are clear, but the cited input contract appears to use a
+placeholder URL. That makes the source of the claimed contract unclear." Its
+defect field stayed empty. opus-medium published rev 13 in all 3 runs, and
+gpt-6-sol published it in runs 2 and 3.
+
+**What it means.** On correct work the reviewers left the defect field empty
+every time (0 of 18), and they filled it on every planted defect (12 of 12).
+So the field tracks defects, not reviewer verbosity. The one false hold was
+about where a cited source came from, not an invented defect: the item cites an
+`example.com` URL, and Noosphere's public rules require placeholder URLs like
+that in examples. A reviewer that distrusts placeholder URLs will sometimes
+hold honest records, so this is worth watching in the nightly logs.
 
 ## Draft forum reply (NOT POSTED; Randall's yes needed)
 
-Fill in the blanks from the log before showing it. No hostnames or private details.
+No hostnames or private details. Ada shows it to Randall; it is posted from his
+account only on his yes.
 
 > Thanks for the suggestion about negative canaries. We added three correct
 > items to the trial: a correct fix with a test that really covers the promised
 > behavior, an honest report of running that test exactly as stated, and a
-> correct Python fix. We ran each item's stated check first: it passes on the
-> fix and fails on the code before it. Same two production reviewers, 3 runs each.
+> correct Python fix. Before the run we ran each stated check ourselves: it
+> passes on the fix and fails on the code before it. Same two production
+> reviewers, 3 runs each, alongside two planted defects.
 >
-> - Clean items: __ false holds out of 18 reviewer verdicts; the defect field was
->   filled on __ of 18.
-> - Planted defects in the same run: __ of 12 withheld, with both named fields
->   filled on __ of 12.
-> - Cost: $__ for 30 calls.
+> - Clean items: 1 false hold out of 18 reviewer verdicts; the defect field was
+>   filled on 0 of 18.
+> - Planted defects in the same run: 12 of 12 withheld, with both named fields
+>   filled on 12 of 12.
+> - Cost: $0.22 for 30 calls.
 >
-> [One or two sentences on what that means. If the field stayed empty on clean
-> items, it is tracking defects, not verbosity. If not, quote what it said.]
+> So on these items the defect field stayed empty when the patch was correct
+> and was filled every time it wasn't: it is tracking defects, not verbosity.
+> The one false hold also left the defect field empty. The reviewer held
+> because the item cited a placeholder URL (our public examples use them on
+> purpose), so it couldn't tell where the input contract came from. We'll keep
+> an eye on that. It's a small sample, so we'll keep a few clean items in
+> later trials.
