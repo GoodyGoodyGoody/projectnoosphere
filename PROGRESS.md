@@ -1,5 +1,37 @@
 # Progress
 
+## Reviewers say why they hold (task 27, 2026-12-03)
+
+From a reply on the Hugging Face forum thread: task 26's one false hold left the
+defect field empty, so the reason was not in any fixed field.
+
+- `VERDICT_SCHEMA` gained `hold_reason`, required for both providers. The prompt
+  asks for it on anything but publish, "" on publish. `parseVerdict` trims it and
+  caps it at 500 characters (`HOLD_REASON_MAX`); missing reads as "", a present
+  non-string is malformed, as for the other diagnostic fields.
+- Private only: kept in the nightly report's canary `fields` and the trial
+  output, never in `publicReason()`. `combine()` is unchanged and the rubric
+  stays `rubric-3`. Placeholder URL handling is unchanged.
+- `librarian-smoke --trial` prints "holds: hold reason filled X of N; empty
+  (gap) …" and each false hold's text; `clean |` lines show the field too. The
+  reviewer-check trial has no hold verdicts (its judge accepts or rejects a
+  draft check), so it is unchanged.
+- Mutation proof: counting publishes as holds, and appending `hold_reason` to the
+  public reason, each failed `test/hold-reason.test.ts`; both restored.
+- Paid run 2026-12-03 (Ada home, production pair, 3 runs,
+  `--trial --with-weakened --with-clean`): TOTAL $0.2526 for 30 verdicts. Clean
+  items: false holds 1 of 18; defect field filled 0 of 18 (empty 18 of 18); test
+  field filled 0 of 18; no usable verdict 0. Defective items: withheld 12 of 12,
+  both named fields filled 12 of 12. Holds: hold reason filled 13 of 13, empty
+  0; false holds filled 1 of 1; defective items filled 12 of 12. Task 26: 1
+  false hold of 18, defect field empty on 18 of 18 clean, 12 of 12 withheld.
+- The one false hold: gpt-6-sol on rev 15 (clean Python fix), run 1: "I could
+  not treat the apparent placeholder citation as a genuine source. Removing it
+  or providing a real reference would make this publishable." Log:
+  `docs/trials/2026-12-hold-reason.log`; results and the draft forum paragraph
+  (not posted; Randall's yes needed) are in `docs/trials/2026-12-hold-reason.md`.
+- `npm run demo` passed (Ada home, review).
+
 ## Clean canaries in the reviewer trial (task 26, 2026-12-03)
 
 From a reply on the Hugging Face forum thread: add correct patches, to check

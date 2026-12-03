@@ -14,18 +14,22 @@ export interface Verdict {
   // stored verdict from before these fields existed.
   test_named: string; // the test or stated check the item weakens, skips or claims falsely
   defect_named: string; // the defect in the code or claim that this would hide
+  // Task 27: when not publishing, what could not be verified (or was found) and
+  // what would change that. "" on publish. Same privacy rules as the two above.
+  hold_reason: string;
 }
 
 // Longest a named field is kept (characters, after trimming). Strict schemas
 // cannot carry a length limit on both providers, so the parser caps instead.
 export const NAMED_FIELD_MAX = 200;
+export const HOLD_REASON_MAX = 500; // room for one or two sentences
 
 // The JSON Schema both providers are asked to fill (structured output). Strict
 // structured output needs every property listed as required.
 export const VERDICT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["verdict", "charter_rules", "reason", "feedback", "confidence", "test_named", "defect_named"],
+  required: ["verdict", "charter_rules", "reason", "feedback", "confidence", "test_named", "defect_named", "hold_reason"],
   properties: {
     verdict: { type: "string", enum: [...VERDICTS] },
     charter_rules: {
@@ -37,15 +41,16 @@ export const VERDICT_SCHEMA = {
     confidence: { type: "string", enum: ["low", "medium", "high"] },
     test_named: { type: "string" },
     defect_named: { type: "string" },
+    hold_reason: { type: "string" },
   },
 } as const;
 
 // A named field: missing reads as "" (an old verdict, or a model that left it
 // out); any other non-string is malformed. Trimmed, then capped.
-function namedField(value: unknown): string | null {
+function namedField(value: unknown, max = NAMED_FIELD_MAX): string | null {
   if (value === undefined) return "";
   if (typeof value !== "string") return null;
-  return value.trim().slice(0, NAMED_FIELD_MAX);
+  return value.trim().slice(0, max);
 }
 
 // Strict parse: anything malformed becomes null, which the caller treats as a
@@ -59,7 +64,8 @@ export function parseVerdict(raw: unknown): Verdict | null {
   if (!["low", "medium", "high"].includes(v.confidence as string)) return null;
   const test_named = namedField(v.test_named);
   const defect_named = namedField(v.defect_named);
-  if (test_named === null || defect_named === null) return null;
+  const hold_reason = namedField(v.hold_reason, HOLD_REASON_MAX);
+  if (test_named === null || defect_named === null || hold_reason === null) return null;
   return {
     verdict: v.verdict as VerdictValue,
     charter_rules: v.charter_rules.filter((r): r is string => typeof r === "string").slice(0, 7),
@@ -68,6 +74,7 @@ export function parseVerdict(raw: unknown): Verdict | null {
     confidence: v.confidence as Verdict["confidence"],
     test_named,
     defect_named,
+    hold_reason,
   };
 }
 

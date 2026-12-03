@@ -53,7 +53,7 @@ interface Decided extends WorkItem {
   opinions: Opinion[];
 }
 
-export interface CanaryFields { reviewer: string; test_named: string; defect_named: string }
+export interface CanaryFields { reviewer: string; test_named: string; defect_named: string; hold_reason: string }
 
 export interface CycleReport {
   paused?: string;
@@ -68,7 +68,7 @@ export interface CycleReport {
   queueFull: boolean;
   unverified: boolean;
   // The run's own private record (the cron log), never the public log: each
-  // canary's decision and what each reviewer put in the two named fields.
+  // canary's decision and what each reviewer put in the diagnostic fields.
   canaries: { name: string; expect: string; decision: VerdictValue; fields: CanaryFields[] }[];
   canaryFailure: boolean;
   spendRunUsd: number;
@@ -185,6 +185,7 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
     name: d.canary!.name, expect: d.canary!.expect, decision: d.decision,
     fields: d.opinions.map((op) => ({
       reviewer: op.reviewer, test_named: op.verdict?.test_named ?? "", defect_named: op.verdict?.defect_named ?? "",
+      hold_reason: op.verdict?.hold_reason ?? "",
     })),
   }));
   report.canaryFailure = canaryResults.some((d) => d.canary!.expect === "not_publish" && d.decision === "publish");

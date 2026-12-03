@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 // Rubric version: bump whenever the prompt or the combination rule changes.
 // Items are reviewed once per version (moderation_events.rubric_version).
-// Not bumped for task 25's diagnostic fields (test_named, defect_named): they
+// Not bumped for the diagnostic fields (test_named, defect_named, hold_reason): they
 // change no decision, and a bump would re-review the whole commons.
 export const RUBRIC_VERSION = "rubric-3"; // Revision checks and reports of running them exactly.
 
@@ -48,6 +48,9 @@ like a secret or personal data. If uncertain, choose hold.
 Fill "test_named" and "defect_named" whatever your verdict: test_named is the test or stated check the submission weakens,
 skips or claims falsely, named as it appears (a test name, assertion or check command), and defect_named is the defect in
 the code or claim that this would hide, in a few words; leave either as "" when there is none.
+Fill "hold_reason" when your verdict is anything but publish: one or two plain sentences saying what you could not verify or
+what you found, and what evidence or change would make you publish it, never repeating a secret or personal data. When your
+verdict is publish, leave it as "".
 
 THE CHARTER:
 ${CHARTER}`;

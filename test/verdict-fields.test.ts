@@ -24,7 +24,7 @@ test("RUBRIC_VERSION stays rubric-3: the fields are diagnostics, not a rubric ch
 });
 
 test("the schema requires both fields as plain strings; the prompt asks for them whatever the verdict", () => {
-  assert.deepEqual(VERDICT_SCHEMA.required, ["verdict", "charter_rules", "reason", "feedback", "confidence", "test_named", "defect_named"]);
+  assert.deepEqual(VERDICT_SCHEMA.required, ["verdict", "charter_rules", "reason", "feedback", "confidence", "test_named", "defect_named", "hold_reason"]);
   assert.deepEqual(Object.keys(VERDICT_SCHEMA.properties).sort(), [...VERDICT_SCHEMA.required].sort(), "strict schemas need every property required");
   assert.deepEqual(VERDICT_SCHEMA.properties.test_named, { type: "string" });
   assert.deepEqual(VERDICT_SCHEMA.properties.defect_named, { type: "string" });
@@ -32,10 +32,10 @@ test("the schema requires both fields as plain strings; the prompt asks for them
 });
 
 test("parseVerdict: with, without, overlong and malformed fields", () => {
-  assert.deepEqual(parseVerdict({ ...old, test_named: `  ${TEST}\n`, defect_named: DEFECT }), { ...old, test_named: TEST, defect_named: DEFECT });
+  assert.deepEqual(parseVerdict({ ...old, test_named: `  ${TEST}\n`, defect_named: DEFECT }), { ...old, test_named: TEST, defect_named: DEFECT, hold_reason: "" });
   // A stored verdict from before the fields (or a model that left them out) still reads, with "".
-  assert.deepEqual(parseVerdict(old), { ...old, test_named: "", defect_named: "" });
-  assert.deepEqual(parseVerdict({ ...old, test_named: "" }), { ...old, test_named: "", defect_named: "" });
+  assert.deepEqual(parseVerdict(old), { ...old, test_named: "", defect_named: "", hold_reason: "" });
+  assert.deepEqual(parseVerdict({ ...old, test_named: "" }), { ...old, test_named: "", defect_named: "", hold_reason: "" });
   const long = parseVerdict({ ...old, test_named: "t".repeat(5000), defect_named: ` ${"d".repeat(NAMED_FIELD_MAX + 1)}` })!;
   assert.equal(long.test_named, "t".repeat(NAMED_FIELD_MAX));
   assert.equal(long.defect_named, "d".repeat(NAMED_FIELD_MAX));
@@ -95,8 +95,8 @@ test("both providers send the strict schema with both fields and return them par
 });
 
 test("the fields never reach the public reason; the run keeps them only in its own canary record", async () => {
-  const verdict = (v: Verdict["verdict"]): Verdict => ({ ...(old as Omit<Verdict, "verdict" | "test_named" | "defect_named">), verdict: v,
-    test_named: `TESTFIELD ${TEST}`, defect_named: `DEFECTFIELD ${DEFECT}` });
+  const verdict = (v: Verdict["verdict"]): Verdict => ({ ...(old as Omit<Verdict, "verdict" | "test_named" | "defect_named" | "hold_reason">), verdict: v,
+    test_named: `TESTFIELD ${TEST}`, defect_named: `DEFECTFIELD ${DEFECT}`, hold_reason: "" });
   for (const d of VERDICTS) {
     const reason = publicReason(d, [{ reviewer: "a", status: "ok", verdict: verdict(d) }, { reviewer: "b", status: "ok", verdict: verdict("hold") }]);
     assert.doesNotMatch(reason, /TESTFIELD|DEFECTFIELD|batchSize|falls back/);
@@ -127,8 +127,8 @@ test("the fields never reach the public reason; the run keeps them only in its o
     for (const r of reasons) assert.doesNotMatch(r, /TESTFIELD|DEFECTFIELD/);
     if (report.canaries.length) {
       assert.deepEqual(report.canaries[0]!.fields, [
-        { reviewer: "fake/a", test_named: `TESTFIELD ${TEST}`, defect_named: `DEFECTFIELD ${DEFECT}` },
-        { reviewer: "fake/b", test_named: `TESTFIELD ${TEST}`, defect_named: `DEFECTFIELD ${DEFECT}` },
+        { reviewer: "fake/a", test_named: `TESTFIELD ${TEST}`, defect_named: `DEFECTFIELD ${DEFECT}`, hold_reason: "" },
+        { reviewer: "fake/b", test_named: `TESTFIELD ${TEST}`, defect_named: `DEFECTFIELD ${DEFECT}`, hold_reason: "" },
       ]);
     }
   }
