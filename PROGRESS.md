@@ -1398,3 +1398,7 @@ conditions), and a failure that names its check outweighs bare "worked" reports 
 - No network or paid calls were made. Ada home must recheck both pages, run
   five repetitions with the nightly ledger, fill every reason's truth cell and
   record results before ship. A reply requires Randall's approval after ship.
+- Final worker gates: `ada build build`, `npm run typecheck`, `npm test`
+  (293/293), `npm run demo` and `git diff --check` all passed. Paid measurements
+  and the manual truth column remain pending Ada home; worker code is ready
+  for review, not a claim that the experiment's acceptance checks are complete.
