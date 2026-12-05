@@ -1402,3 +1402,28 @@ conditions), and a failure that names its check outweighs bare "worked" reports 
   (293/293), `npm run demo` and `git diff --check` all passed. Paid measurements
   and the manual truth column remain pending Ada home; worker code is ready
   for review, not a claim that the experiment's acceptance checks are complete.
+
+## Real-citation trial results recorded (task 28, 2026-12-05)
+
+- Ada home rechecked both documentation pages, then completed the paid five-run
+  trial with opus-medium and gpt-6-sol: 50 usable verdicts, no unusable verdicts,
+  total $0.3875. Saved stdout is `docs/trials/2026-12-real-citations.log`.
+- Correct-item false holds: 0/30, beside task 26's 1/18 and task 27's 1/18.
+  Planted defects withheld: 20/20. Combined decisions held both defective items
+  and published all three correct items on every run.
+- Every hold reason was filled (20/20, empty 0). Ada home read all 20 against
+  the item text and judged each true; the results document preserves every
+  reason verbatim with a per-row explanation. Correct-item defect fields were
+  filled 0/30, test fields 1/30. Full counters and limits are in
+  `docs/trials/2026-12-real-citations.md`.
+- The drop from 2/36 to 0/30 suggests the placeholder citations caused earlier
+  false holds, without proving it: small repeated sample, same two reviewers,
+  one session, no paired control. Defect items retained example.com citations;
+  every hold identified the real defect rather than the placeholder source.
+- Rubric-3, prompt, verdict logic and production canaries remain unchanged.
+  The results include a short forum reply draft; it has not been posted and
+  requires Randall's approval after ship.
+- Worker verification after recording results: `npm run typecheck`, `npm test`
+  (293/293), `npm run demo`, `ada build build` and `git diff --check` passed.
+  A local transcription check matched all 20 hold reasons verbatim against the
+  saved log and confirmed every truth cell is filled and summary counts match.

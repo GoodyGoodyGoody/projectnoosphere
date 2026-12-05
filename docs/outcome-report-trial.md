@@ -72,4 +72,4 @@ spend in `PROGRESS.md`. A publish decision needs follow-up review before any
 promotion. Any forum reply
 still requires Randall's approval of the wording.
 
-Task 28 follows the forum suggestion to rerun with real cited sources and check every hold reason for truth: [protocol and pending results](trials/2026-12-real-citations.md); add `--five-runs` for 50 calls, with a blank `true?` column on every printed hold.
+Task 28 follows the forum suggestion to rerun with real cited sources and check every hold reason for truth: [protocol and results](trials/2026-12-real-citations.md); add `--five-runs` for 50 calls, with a blank `true?` column on every printed hold.
