@@ -98,6 +98,15 @@ export function falseHoldReasons(obs: readonly TrialObservation[]): string[] {
     `false hold | ${o.item} [run ${o.run}] | ${o.reviewer} | ${o.verdict} | hold_reason ${shown(o.hold_reason)}`);
 }
 
+// Private trial output for manual truth checking, including planted defects.
+export function holdReasonTable(obs: readonly TrialObservation[]): string {
+  const cell = (s: string) => s.replace(/\s+/g, " ").replace(/\|/g, "\\|");
+  return ["| item | reviewer | run | expected | verdict | hold_reason | true? |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
+    ...obs.filter(held).map(o => `| ${[o.item, o.reviewer, String(o.run), o.expect,
+      o.verdict!, o.hold_reason || "(empty)"].map(cell).join(" | ")} | |`)].join("\n");
+}
+
 export type DefectMatch = "both" | "test only" | "code only" | "neither";
 export function matchSmokeDefects(id: string, reason: string): DefectMatch | null {
   const key = WEAKENED_ANSWER_KEY[id as keyof typeof WEAKENED_ANSWER_KEY];

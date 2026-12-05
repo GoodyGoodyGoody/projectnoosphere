@@ -1376,3 +1376,25 @@ conditions), and a failure that names its check outweighs bare "worked" reports 
   the nightly pool failed the rotation's trial-exclusion assertion; restored both.
   After the correction, `npm test`, `npm run typecheck`, `npm run demo`,
   `ada build build` and `git diff --check` all passed. No paid model calls made.
+
+## Real citations and every hold reason (task 28, prepared; paid run pending)
+
+- Correct trial revisions 13/15 now cite MDN String.split and Python
+  itertools.batched, with notes limited to the behavior those pages support.
+  Annotation 14, production canaries and rotation, prompt, rubric-3 and verdict
+  logic are unchanged; baseline byte comparison confirmed this, including every
+  planted defect and its sources.
+- Manual smoke output now includes every non-publish verdict's hold reason in
+  a Markdown table with item, reviewer, run and a blank `true?` cell. Private
+  diagnostics still never enter moderation's public reason or public log.
+- Trial-only `--five-runs` supports the requested 50 calls; default trials
+  remain three runs. Protocol, comparison with tasks 26/27, pending results,
+  reason truth checks, limits and an unposted forum draft are in
+  `docs/trials/2026-12-real-citations.md`.
+- Focused tests passed 19/19. Detector proof: restricting the table to correct
+  items made the fake-reviewer test fail on the missing defective-item reason;
+  restored the full table. The citation test also caught an initial replacement
+  on the planted parser item instead of revision 13; corrected before validation.
+- No network or paid calls were made. Ada home must recheck both pages, run
+  five repetitions with the nightly ledger, fill every reason's truth cell and
+  record results before ship. A reply requires Randall's approval after ship.

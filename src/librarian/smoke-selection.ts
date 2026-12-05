@@ -5,6 +5,8 @@ export function selectSmoke(args: readonly string[]) {
   const reviewerChecks = args.includes("--reviewer-checks");
   if (reviewerChecks && args.some((a) => a !== "--reviewer-checks")) throw new Error("Use --reviewer-checks alone");
   const trial = args.includes("--trial");
+  const fiveRuns = args.includes("--five-runs");
+  if (fiveRuns && !trial) throw new Error("Use --five-runs with --trial");
   const withWeakened = args.includes("--with-weakened");
   if (withWeakened && !trial) throw new Error("Use --with-weakened with --trial");
   const withClean = args.includes("--with-clean");
@@ -18,7 +20,7 @@ export function selectSmoke(args: readonly string[]) {
     reviewerLabels: trial
       ? ["opus-medium", "gpt-6-sol"]
       : ["opus-medium", "opus-low", "gpt-6-sol", "gpt-5.4-mini"],
-    repetitions: trial ? 3 : 1,
+    repetitions: trial ? (fiveRuns ? 5 : 3) : 1,
     pairs: trial
       ? [["opus-medium", "gpt-6-sol"]]
       : [["opus-medium", "gpt-6-sol"], ["opus-medium", "gpt-5.4-mini"], ["opus-low", "gpt-6-sol"]],
