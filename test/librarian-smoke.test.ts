@@ -112,6 +112,19 @@ test("promoted reports validate and contradict a correct frozen suite check", ()
 
 const weakened = CANARIES.filter(c => Object.hasOwn(WEAKENED_ANSWER_KEY, String(c.payload.id)));
 
+test("real-citation trial has documented sources and five runs for fifty calls", () => {
+  const revisions = CLEAN_TRIAL_CANARIES.filter(c => c.kind === "revision");
+  assert.deepEqual(revisions.map(c => (c.payload.sources as { url: string }[])[0]!.url), [
+    "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/split",
+    "https://docs.python.org/3/library/itertools.html#itertools.batched",
+  ]);
+  for (const c of [...TRIAL_CANARIES, ...CLEAN_TRIAL_CANARIES]) assert.ok(!JSON.stringify(c.payload.sources ?? []).includes("example.com"));
+  assert.throws(() => selectSmoke(["--five-runs"]), /with --trial/);
+  const selection = selectSmoke(["--trial", "--with-weakened", "--with-clean", "--five-runs"]);
+  assert.equal(selection.repetitions, 5);
+  assert.equal(selection.canaries.length * selection.repetitions * selection.reviewerLabels.length, 50);
+});
+
 test("weakened option selects only IDs 9 and 10 for twelve calls", () => {
   assert.throws(() => selectSmoke(["--with-weakened"]), /with --trial/);
   assert.throws(() => selectSmoke(["--reviewer-checks", "--trial"]), /alone/);

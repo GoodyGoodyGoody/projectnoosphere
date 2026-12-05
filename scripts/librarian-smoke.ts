@@ -8,7 +8,7 @@
 import { isAbsolute, join } from "node:path";
 import { selectSmoke } from "../src/librarian/smoke-selection.ts";
 import { catchSummary, cleanLine, cleanSummary, falseHoldReasons, fieldFill, fieldFillSummary, fieldHint, fieldHintSummary,
-  holdReasonSummary, observeTrial }
+  holdReasonSummary, holdReasonTable, observeTrial }
   from "../src/librarian/smoke-defects.ts";
 import type { DefectMatch, FieldFill, TrialObservation } from "../src/librarian/smoke-defects.ts";
 import { buildUserMessage, SYSTEM_PROMPT } from "../src/librarian/prompt.ts";
@@ -99,6 +99,7 @@ if (selection.trial) {
   console.log(`${fieldFillSummary(fills)}\n${fieldHintSummary(hints)}\n${catchSummary(observations)}`);
   if (selection.canaries.some(c => c.expect === "publish")) console.log(cleanSummary(observations));
   console.log([holdReasonSummary(observations), ...falseHoldReasons(observations)].join("\n"));
+  console.log(holdReasonTable(observations));
 }
 for (const pair of selection.pairs) {
   const line = selection.canaries.flatMap((c) => Array.from({ length: selection.repetitions }, (_, i) => {

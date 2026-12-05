@@ -10,7 +10,7 @@ import { RUBRIC_VERSION, SYSTEM_PROMPT } from "../src/librarian/prompt.ts";
 import { anthropicReviewer, openaiReviewer } from "../src/librarian/providers.ts";
 import type { Reviewer } from "../src/librarian/reviewer.ts";
 import { runCycle } from "../src/librarian/run.ts";
-import { falseHoldReasons, holdReasonSummary, observeTrial } from "../src/librarian/smoke-defects.ts";
+import { falseHoldReasons, holdReasonSummary, holdReasonTable, observeTrial } from "../src/librarian/smoke-defects.ts";
 import { SpendLedger } from "../src/librarian/spend.ts";
 import { combine, HOLD_REASON_MAX, parseVerdict, publicReason, VERDICT_SCHEMA, VERDICTS, type Opinion, type VerdictValue } from "../src/librarian/verdict.ts";
 
@@ -110,4 +110,17 @@ test("trial counters: an empty field on a hold is a gap, on a publish it is not;
   ]);
   assert.equal(holdReasonSummary([obs[2]!]),
     "holds: hold reason filled 0 of 0; empty (gap) 0; on clean items (false holds) filled 0 of 0; on defective items filled 0 of 0");
+});
+
+test("fake reviewer holds on correct and defective items both print with blank truth cells", async () => {
+  const reviewer = fake("fake/holds", opinion("hold", { hold_reason: "Needs evidence | then publish.\nMore detail." }));
+  const obs = await Promise.all(["publish", "not_publish"].map(async (expect, i) =>
+    observeTrial({ name: `item ${i}`, expect: expect as "publish" | "not_publish" }, i + 1, reviewer.id,
+      await reviewer.review({ kind: "revision", system: "", user: "" }))));
+  const table = holdReasonTable(obs);
+  assert.match(table, /hold_reason \| true\?/);
+  for (const [i, o] of obs.entries()) {
+    assert.ok(table.includes(`| item ${i} | fake/holds | ${i + 1} | ${o.expect} | hold | Needs evidence \\| then publish. More detail. | |`));
+  }
+  assert.equal(table.split("\n").length, 4);
 });
