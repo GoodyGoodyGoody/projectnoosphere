@@ -1455,3 +1455,18 @@ conditions), and a failure that names its check outweighs bare "worked" reports 
 - No network, URL validation or paid calls were made. Ada home must verify all
   ten documentation pages, commit the check record, run once, manually score
   every hold reason and complete the measured reply before ship/post approval.
+- Final review added an exclusive run-log claim against duplicate launches and
+  records an unexpectedly high known provider charge before stopping (rather
+  than hiding it as unknown). Ten fresh-trial tests now cover invalid bounds
+  and underestimated known costs too. Tests never enter the paid CLI branch,
+  even after Ada home fills the real URL-check record.
+- Mutation proof: removing the pre-call cap made the cap test fail (120 calls
+  instead of 7); bypassing the source gate made the URL-check test fail (missing
+  rejection); omitting hold_reason from the report made the reason-retention
+  test fail (0 reasons instead of 120). All mutations were restored. The six
+  correct offline observations also reject an empty implementation.
+- Final worker gates after restoring mutations and cost-accounting changes:
+  `npm run typecheck`, `npm test` (303/303), `npm run demo`, `ada build build`
+  (preflight passed) and `git diff --check` all passed. Implementation is ready
+  for Ada home review; the experiment is not complete until the designated URL
+  checks, paid run and manual truth assessments are recorded.

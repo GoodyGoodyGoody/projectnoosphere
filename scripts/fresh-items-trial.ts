@@ -43,6 +43,9 @@ if (args.includes("--source-template")) {
   if (!dir || !isAbsolute(dir)) throw new Error("Requires absolute nightly SITE_DATA_DIR and ledger");
   if (!process.env.ANTHROPIC_API_KEY || !process.env.OPENAI_API_KEY) throw new Error("Both provider keys required");
   const reviewers = freshTrialProviders();
+  // Exclusive claim closes the race between two launches checking existsSync.
+  // A crash here leaves a marker requiring investigation rather than a retry.
+  writeFileSync(logPath, JSON.stringify({ commit, itemsSha256: FRESH_ITEMS_SHA256, state: "claimed; run not yet started" }) + "\n", { flag: "wx", mode: 0o600 });
   const report = await runFreshTrial({ commit, sourceCheck: check, pairs, reviewers,
     ledger: new SpendLedger(join(dir, "librarian-spend.jsonl")), announce: console.log,
     save: r => atomic(logPath, JSON.stringify(r, null, 2) + "\n"),

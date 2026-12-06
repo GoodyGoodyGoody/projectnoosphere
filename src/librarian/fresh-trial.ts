@@ -77,7 +77,7 @@ export async function runFreshTrial(opts: {
         opts.save(report); // A crash keeps the outstanding reservation in the saved log.
         try {
           const result = await reviewer.review(input);
-          if (!Number.isFinite(result.costUsd) || result.costUsd < 0 || result.costUsd > bound) throw new Error("Invalid or underestimated provider cost");
+          if (!Number.isFinite(result.costUsd) || result.costUsd < 0) throw new Error("Invalid provider cost");
           report.spentUsd += result.costUsd;
           const at = new Date().toISOString();
           opts.ledger.append({ at, month: at.slice(0, 7), reviewer: result.reviewer,
@@ -86,6 +86,10 @@ export async function runFreshTrial(opts: {
           report.reservedUsd += result.costUsd - bound;
           row.opinions.push({ label, result });
           opts.save(report);
+          if (result.costUsd > bound) {
+            report.stoppedBecause = "Provider cost exceeded reservation; actual charge recorded; no further calls";
+            opts.save(report); break calls;
+          }
         } catch {
           report.stoppedBecause = "Provider/ledger error or invalid cost; outstanding reservation retained; no retry";
           opts.save(report); break calls;

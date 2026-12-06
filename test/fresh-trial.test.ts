@@ -80,9 +80,11 @@ test("every exact URL check is required and tied to the frozen hash, before a re
   ]) assert.throws(() => assertSourceCheck(bad), /recorded URL check/);
   const reviewer = scriptedReviewer("never called", () => "publish");
   let writes = 0;
+  const ledger = new SpendLedger("unused-no-writes");
+  ledger.append = () => { writes++; }; // Even a mutated gate cannot write outside test scratch.
   await assert.rejects(runFreshTrial({ commit: "a".repeat(40), sourceCheck: { ...validCheck(), itemsSha256: null },
-    pairs: ["A", "B"], reviewers: { "opus-medium": reviewer },
-    ledger: new SpendLedger("unused-no-writes"), save: () => { writes++; }, announce: () => { writes++; },
+    pairs: ["A", "B"], reviewers: Object.fromEntries(["opus-medium", "gpt-6-sol", "opus-low", "gpt-5.4-mini"].map(label => [label, reviewer])),
+    ledger, save: () => { writes++; }, announce: () => { writes++; },
   }), /recorded URL check/);
   assert.equal(reviewer.calls.length, 0);
   assert.equal(writes, 0);
@@ -200,4 +202,27 @@ test("real trial transports select specified models and effort, use unchanged sc
 test("read-only planning needs no URL approval or keys", () => {
   const out = execFileSync(process.execPath, ["scripts/fresh-items-trial.ts", "--plan", "--pair-b"], {cwd: join(import.meta.dirname, ".."), encoding: "utf8"});
   assert.match(out, /120 calls; estimated \$[0-9.]+; hard cap \$1.50. No paid calls/);
+});
+
+test("invalid bounds make no call; underestimated known charges remain in ledger and stop immediately", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fresh-cost-"));
+  try {
+    const reviewer = scriptedReviewer("fake", () => "publish", 0.15);
+    reviewer.maxCostUsd = () => 0.1;
+    const ledger = new SpendLedger(join(dir, "ledger.jsonl"));
+    const report = await runFreshTrial({commit: "a".repeat(40), sourceCheck: validCheck(), pairs: ["A"],
+      reviewers: {"opus-medium": reviewer, "gpt-6-sol": reviewer}, ledger, save() {}, announce() {}});
+    assert.equal(reviewer.calls.length, 1);
+    assert.equal(report.spentUsd, 0.15);
+    assert.ok(Math.abs(report.reservedUsd - 0.15) < 1e-10);
+    assert.equal(JSON.parse(readFileSync(ledger.path, "utf8")).costUsd, 0.15);
+    assert.match(report.stoppedBecause!, /actual charge recorded/);
+    for (const bound of [NaN, Infinity, -1, 1.51]) {
+      reviewer.maxCostUsd = () => bound;
+      const stopped = await runFreshTrial({commit: "a".repeat(40), sourceCheck: validCheck(), pairs: ["A"],
+        reviewers: {"opus-medium": reviewer}, ledger, save() {}, announce() {}});
+      assert.match(stopped.stoppedBecause!, /before \$1.50/);
+    }
+    assert.equal(reviewer.calls.length, 1);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
 });
