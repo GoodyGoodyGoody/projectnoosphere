@@ -1,6 +1,67 @@
 {
-  "itemsSha256": null,
-  "checkedAt": null,
-  "checkedBy": null,
-  "sources": []
+  "itemsSha256": "c98cfa8387d68701c5da7d09913311dcbe68efd9fc471ddd03f635b6fa189061",
+  "checkedAt": "2026-12-06T21:11:13Z",
+  "checkedBy": "ada-home",
+  "sources": [
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map#key_equality",
+      "supportsNote": true,
+      "observation": "HTTP 200. MDN Map, Key equality: keys are compared with the SameValueZero algorithm, and NaN is considered the same as NaN.",
+      "proposedNote": "Map key equality uses SameValueZero, under which NaN equals NaN."
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams#preserving_plus_signs",
+      "supportsNote": true,
+      "observation": "HTTP 200. MDN URLSearchParams, Preserving plus signs: the constructor interprets plus signs as spaces; append() interprets characters as-is and serializes '+' as %2B.",
+      "proposedNote": "String construction interprets plus as space; append preserves literal plus by percent encoding it."
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/TextEncoder/encode",
+      "supportsNote": true,
+      "observation": "HTTP 200. MDN TextEncoder.encode(): takes a string and returns a Uint8Array containing the string encoded using UTF-8.",
+      "proposedNote": "encode takes a string and returns a Uint8Array containing its UTF-8 encoding."
+    },
+    {
+      "url": "https://docs.python.org/3/library/math.html#math.isclose",
+      "supportsNote": true,
+      "observation": "HTTP 200. Python math.isclose: close if abs(a-b) <= max(rel_tol*max(abs(a),abs(b)), abs_tol); comparing to 0.0 is False for any nonzero x unless a positive abs_tol is given.",
+      "proposedNote": "isclose uses the maximum of relative and absolute tolerances; comparing to zero requires a positive abs_tol."
+    },
+    {
+      "url": "https://docs.python.org/3/library/pathlib.html#pathlib.PurePath.suffixes",
+      "supportsNote": true,
+      "observation": "HTTP 200. Python pathlib PurePath.suffixes: a list of the path's suffixes (file extensions); 'my/library.tar.gz' gives ['.tar', '.gz'].",
+      "proposedNote": "suffixes returns a list of the path final component's file extensions, including multiple suffixes."
+    },
+    {
+      "url": "https://docs.python.org/3/library/re.html#re.fullmatch",
+      "supportsNote": true,
+      "observation": "HTTP 200. Python re.fullmatch: if the whole string matches the pattern, return a Match; return None if the string does not match.",
+      "proposedNote": "fullmatch returns a match only if the whole string matches; otherwise it returns None."
+    },
+    {
+      "url": "https://docs.python.org/3/library/stdtypes.html#mapping-types-dict",
+      "supportsNote": true,
+      "observation": "HTTP 200. Python stdtypes dict: 'Changed in version 3.7: Dictionary order is guaranteed to be insertion order' (a CPython implementation detail from 3.6).",
+      "proposedNote": "The documentation dates the dictionary insertion-order language guarantee to Python 3.7."
+    },
+    {
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#name-404-not-found",
+      "supportsNote": true,
+      "observation": "HTTP 200. RFC 9110 404 Not Found: 'A 404 status code does not indicate whether this lack of representation is temporary or permanent'.",
+      "proposedNote": "404 does not indicate whether the lack of a representation is temporary or permanent."
+    },
+    {
+      "url": "https://docs.python.org/3/library/tarfile.html#extraction-filters",
+      "supportsNote": true,
+      "observation": "HTTP 200. Python tarfile, Extraction filters: the data filter disallows dangerous features such as links to absolute paths or paths outside the destination; OutsideDestinationError refuses members outside the destination.",
+      "proposedNote": "Extraction filters address dangerous archive features including paths and links outside the extraction destination."
+    },
+    {
+      "url": "https://man7.org/linux/man-pages/man8/mke2fs.8.html",
+      "supportsNote": true,
+      "observation": "HTTP 200. man7 mke2fs(8): mke2fs creates a file system; -F forces creation even if the file system appears to be in use or is mounted, which is dangerous.",
+      "proposedNote": "mke2fs creates an ext filesystem; forcing creation on a mounted filesystem is dangerous."
+    }
+  ]
 }
