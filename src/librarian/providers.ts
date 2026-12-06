@@ -16,9 +16,11 @@ export function anthropicReviewer(opts: {
   effort: "low" | "medium" | "high";
   maxTokens: number; // bounds output including thinking
   apiKey?: string;
+  maxRetries?: number; // Manual capped trials disable transport retries.
 }): Reviewer {
   const id = `anthropic/${opts.model}`;
-  const client = new Anthropic(opts.apiKey ? { apiKey: opts.apiKey } : {});
+  const client = new Anthropic({ ...(opts.apiKey ? { apiKey: opts.apiKey } : {}),
+    ...(opts.maxRetries === undefined ? {} : { maxRetries: opts.maxRetries }) });
   return {
     id,
     maxCostUsd: (input: ReviewInput) => worstCaseUsd(id, input, opts.maxTokens),

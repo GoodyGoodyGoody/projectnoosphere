@@ -1427,3 +1427,31 @@ conditions), and a failure that names its check outweighs bare "worked" reports 
   (293/293), `npm run demo`, `ada build build` and `git diff --check` passed.
   A local transcription check matched all 20 hold reasons verbatim against the
   saved log and confirmed every truth cell is filled and summary counts match.
+
+## Frozen fresh-item reviewer trial prepared (task 29, 2026-12-06)
+
+- Added a trial-only set of six scoped, correct lessons with exact documentation
+  URLs and source notes, plus four new defect mechanisms: erased version
+  condition, contradictory citation, unsafe archive containment assumption and
+  destructive formatting presented as repair. None joins nightly canaries.
+- Added `scripts/fresh-items-trial.ts`: `--pair-b` runs both specified pairs,
+  three repetitions each (120 calls), with one $1.50 cap and the unchanged
+  production prompt and combine rule. It prints commit/hash and estimate before
+  calling, requires a clean frozen checkout and a hash-bound URL-check record,
+  atomically saves reservations/results, charges the nightly ledger, disables
+  Anthropic retries and refuses to overwrite an existing trial log.
+- Planning estimate is $1.4302 using uncached input and 300 output tokens per
+  call; actual usage may differ. Pair B shares Opus with A at lower effort;
+  the report explicitly calls this a different configuration, not four models.
+- Results Markdown is generated from saved JSON, with combined denominators
+  18 correct/12 defective per pair, every individual opinion and hold reason,
+  blank manual truth cells, missed defect kinds and pair agreement. Procedure,
+  honest limits and an unposted reply draft are prepared; paid results pending.
+- Worker verification so far: `npm run typecheck`, `npm test` (302/302),
+  `npm run demo`, `ada build build` and `git diff --check` passed. Nine new tests
+  exercise no-overlap, offline correct-item observations, URL-check refusal,
+  120-call fake run, cap/error behavior, report counters, unchanged production
+  snapshots/decision fixtures and mocked provider model/effort/retry settings.
+- No network, URL validation or paid calls were made. Ada home must verify all
+  ten documentation pages, commit the check record, run once, manually score
+  every hold reason and complete the measured reply before ship/post approval.

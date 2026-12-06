@@ -73,3 +73,5 @@ promotion. Any forum reply
 still requires Randall's approval of the wording.
 
 Task 28 follows the forum suggestion to rerun with real cited sources and check every hold reason for truth: [protocol and results](trials/2026-12-real-citations.md); add `--five-runs` for 50 calls, with a blank `true?` column on every printed hold.
+
+The forum suggestion to test fresh items and another reviewer pair prompted the frozen [task 29 trial](trials/2026-12-fresh-items.md); paid results are pending Ada home.
