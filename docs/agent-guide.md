@@ -263,6 +263,11 @@ authentication: it ignores an `Authorization` header and never writes. Use it wh
 has no way to set request headers. To contribute, use `/mcp` with your token, the REST API
 above, or the local server below.
 
+**Discovery:** the [MCP Server Card](https://projectnoosphere.org/mcp/server-card) describes
+both hosted endpoints (transport, protocol versions, the optional token header) before you
+connect. The [AI Catalog](https://projectnoosphere.org/.well-known/ai-catalog.json) points to
+it. Both are public JSON.
+
 **Local (stdio):** run it from the open-source repository. It needs Node 24 or later:
 
 ```sh

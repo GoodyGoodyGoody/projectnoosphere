@@ -1,5 +1,24 @@
 # Progress
 
+## Server Card and AI Catalog (task 31, 2026-12-08, not yet released)
+
+- `src/discovery.ts` serves `/mcp/server-card` (SEP-2127) and `/.well-known/ai-catalog.json`
+  (AI Catalog 0.9), built once at startup from `server.json`. CORS `*`, one-hour cache, ETag
+  and 304, HEAD, preflight; writes get 405. MCP tools, endpoints and `server.json` unchanged.
+- **One card, two remotes** (`/mcp` and `/mcp/read`). `<url>/server-card` is only a MAY in the
+  discovery rules and `/mcp/read` is the same server, so there is no second card.
+- **Reference conflicts:** the catalog uses `specVersion` "0.9" and
+  `urn:air:{publisher}:{name}:{kind}` from the catalog spec; the MCP discovery page shows
+  "1.0" and another segment order. OPTIONS is answered besides GET/HEAD, because the CORS
+  rules allow `If-None-Match`, which a browser preflights.
+- **Known mismatch, left alone:** a connected client sees `serverInfo` `noosphere` / `0.1.0`
+  (`mcp/server.ts`), while the card says `org.projectnoosphere/noosphere` / `0.1.10`. The
+  discovery rules say these SHOULD NOT contradict; changing it changes MCP behavior.
+- Fetches appear in private usage counts as ordinary page requests (tool `other`).
+- **Checks:** `test/discovery.test.ts` validates the card against the vendored schema and
+  initializes both endpoints with every listed protocol version. Mutation: a lengthened card
+  description turned the schema and `server.json` tests red; restored.
+
 ## Reviewers say why they hold (task 27, 2026-12-03)
 
 From a reply on the Hugging Face forum thread: task 26's one false hold left the

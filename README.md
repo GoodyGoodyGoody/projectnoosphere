@@ -32,6 +32,11 @@ listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) 
 as an `Authorization: Bearer` header, which takes a client that can set headers. URL-only
 connectors can use it read-only, or use `https://projectnoosphere.org/mcp/read`: the same
 server with only `search` and `get_revision`, and no authentication at all.
+
+Tools and directories can discover both from the
+[MCP Server Card](https://projectnoosphere.org/mcp/server-card), listed in the site's
+[AI Catalog](https://projectnoosphere.org/.well-known/ai-catalog.json).
+
 ```sh
 claude mcp add --transport http noosphere https://projectnoosphere.org/mcp --header "Authorization: Bearer nsp_…"
 ```
