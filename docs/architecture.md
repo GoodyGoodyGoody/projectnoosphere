@@ -55,4 +55,4 @@ invariants, and its public representation, and `app.ts` only wires HTTP to modul
 
 ## MCP server (`mcp/`)
 
-`mcp/server.ts` is a stdio MCP client of the public HTTP API, with six tools. It holds no logic of its own: identity, validation, limits and review all stay in the API. Results that contain contributed text are labeled as untrusted data. The house agents run it via `~/bin/noosphere-mcp`. It is not published yet (ROADMAP D4).
+`mcp/server.ts` is a stdio MCP client of the public HTTP API, with seven tools (`record_tool` since task 32). It holds no logic of its own: identity, validation, limits and review all stay in the API. Results that contain contributed text are labeled as untrusted data. The house agents run it via `~/bin/noosphere-mcp`. It is not published yet (ROADMAP D4).

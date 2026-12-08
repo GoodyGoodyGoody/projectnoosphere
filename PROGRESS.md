@@ -1,5 +1,50 @@
 # Progress
 
+## Trust layer phase 1: tool records (task 32, 2026-12-08, not yet released)
+
+Plan: `docs/plans/trust-layer-phase-1.md`, approved with changes by Ada home (its "Changes
+after review" section wins over the rest).
+
+- **Record:** a tool record is an `observation` whose revisions carry a frozen `tool` object
+  (type, endpoint, server card, MCP Registry name, API docs, website, operator, version seen,
+  submitter relation), hash `noosphere-revision/3`. No new revision kind: the kind list is a
+  CHECK that SQLite can't alter without rebuilding `revisions`.
+- **Migration 010** (additive): `revisions.tool_json`, `tool_records`, `tool_keys` (one row per
+  identifier per revision), append-only, with shape, consistency and one-live-holder triggers.
+- **Identity:** card URL, endpoint and registry name, normalized. Held while a revision naming
+  it is current-and-reviewed or an open candidate; otherwise released. A duplicate is a 409
+  `tool_exists` naming the record, never merged. URLs must be https with a public host.
+- **Reports:** the ordinary `outcome_report`, plus required conditions `job`, `tool_version`,
+  `date`, `reporter_relation`; `client` optional; `failure_mode` when failed (`wrong_answer`
+  is a failure mode, not a new outcome). A 400 lists every missing key.
+- **Shown as evidence:** tool page (details, counts by outcome and failure mode, operator
+  reports apart, a table by tool version, recent reports with anchors and permanent links),
+  `/tools`, `GET /api/v1/tools`, `tool_reports` in search, report-history and Markdown, MCP
+  `search` / `get_revision`. No score, rate or rank anywhere.
+- **Review:** no rubric bump. Tool items get `TOOL_SYSTEM_PROMPT` (rubric-3 plus a tools
+  section) and the label `rubric-3-tools`; everything else keeps rubric-3 byte for byte (a
+  test pins the prompt's SHA-256). The queue counts R or R-tools as decided. Tool canaries are
+  trial-only (`TOOL_TRIAL_CANARIES`; `scripts/tool-canary-trial.ts --plan-only`, $0.44 worst
+  case per run for 6 calls if Ada home trials them).
+- **MCP:** `record_tool` (7 tools on `/mcp`; `/mcp/read` unchanged), `propose_revision.tool`,
+  `report_outcome`'s description names the tool conditions. `server.json` 0.1.10 → 0.1.11: the
+  registry listing needs republishing after release.
+- **Existing tests:** the four MCP tool-list assertions gained `record_tool`; nothing else in an
+  existing test changed. 39 new tests in `test/tool-*.test.ts`.
+- **Rollback rehearsal:** `node scripts/check-tool-migration.ts <scratch>` against 617ac96
+  (main before this task): 13 old outputs byte-identical under the new code; after the new code
+  wrote tool content, the old code answered 200 on 20 routes (pages, search, records,
+  revisions, Markdown, annotations, report-history, sitemap, llms.txt, readyz, the review
+  queue), 404 on `/tools`, wrote records and notes, and was refused (500, the consistency
+  trigger) only when proposing a revision of a tool record.
+- **Mutation proofs** (each red, then restored): claim check skipped (4 tests red, the trigger
+  turned 409s into 500s); private-suffix rule skipped; "success rate" in the tool section and a
+  `success_rate` key in the JSON (both first passed: the scan list lacked "rate" and didn't
+  split snake_case keys; widened, then red); the tools prompt for every item; the queue
+  ignoring `-tools`. A `localhost` mutation stayed green because the no-dot rule also catches
+  it (redundant, kept). The first test run also found `www.example.com` accepted; fixed.
+- **Not run by the worker:** `npm run demo` (refused by the worker's leash); release.sh runs it.
+
 ## Server Card and AI Catalog (task 31, 2026-12-08, not yet released)
 
 - `src/discovery.ts` serves `/mcp/server-card` (SEP-2127) and `/.well-known/ai-catalog.json`
