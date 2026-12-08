@@ -1470,3 +1470,38 @@ conditions), and a failure that names its check outweighs bare "worked" reports 
   (preflight passed) and `git diff --check` all passed. Implementation is ready
   for Ada home review; the experiment is not complete until the designated URL
   checks, paid run and manual truth assessments are recorded.
+
+## Third-provider reviewer trial prepared (task 30, 2026-12-08)
+
+- Forum question on task 29: both pairs include Opus, so their agreement may
+  reflect Opus's blind spots. Added a trial-only Google Gemini reviewer
+  (`src/librarian/gemini-trial-provider.ts`): `generateContent` over REST, the
+  production system prompt and user message, `responseJsonSchema` =
+  VERDICT_SCHEMA (with `hold_reason`), re-checked by `parseVerdict`; no tools,
+  no retries; key only in the `x-goog-api-key` header and redacted from error
+  text. Cost from `usageMetadata` (thinking billed as output) with a dated
+  price table citing Google's pricing page; a model with no price row cannot
+  run. The worker had no network, so the prices come from its own knowledge
+  (Google's 2025-12 page): Ada home must re-check them before the paid run.
+- `scripts/third-provider-trial.ts` runs pair C = Gemini + gpt-6-sol (no Opus),
+  3 runs x 10 items, 60 calls, $1.50 cap, production combination rule. It
+  refuses unless the items hash is still task 29's, task 29's log has the same
+  items, prompt hash and rubric, and the recorded source check passes. Modes:
+  `--plan` (estimate $0.98 for gemini-3-pro-preview), `--smoke` (one Gemini
+  call), `--render`, and `--gemini-model <id>` (default gemini-3-pro-preview).
+- The results file is generated from this run's log plus task 29's: every
+  reviewer's verdict per item and run, pair A/B/C decisions, the four
+  called-out groups, agreement C vs A and C vs B, gaps in either log, every
+  Gemini hold/quarantine reason with a blank true? column, limits and an
+  unposted reply draft. Agreement is shown two ways: task 29's "29 of 30" is
+  publish versus withhold; the exact-decision figure for A vs B is 23 of 30
+  (hold versus quarantine). A test reproduces both from task 29's log, which
+  has a usable individual verdict for every reviewer, item and run.
+- Production untouched: run.ts, scripts/librarian.ts, providers.ts and the
+  rotation do not mention Gemini (tested); rubric-3, the prompt hash, the
+  canaries hash and pickCanaries for a fixed date are pinned; task 29's log
+  and source check are pinned by SHA-256.
+- Mutation proof: raising the cap made the cap test fail; skipping the frozen
+  check made the refusal test fail; removing key redaction made the key test
+  fail; importing the Gemini file from run.ts made the isolation test fail.
+  All restored.
