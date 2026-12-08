@@ -316,7 +316,7 @@ test("read-only planning needs no keys and states the estimate and cap", () => {
   const env = { ...process.env };
   delete env.GEMINI_API_KEY; delete env.OPENAI_API_KEY;
   const out = execFileSync(process.execPath, ["scripts/third-provider-trial.ts", "--plan"], { cwd: root, encoding: "utf8", env });
-  assert.match(out, /pair C = Gemini \(gemini-3-pro-preview\) \+ gpt-6-sol; 60 calls; estimated \$[0-9.]+ .*hard cap \$1.50. No paid calls/);
+  assert.match(out, /pair C = Gemini \(gemini-3.1-pro-preview\) \+ gpt-6-sol; 60 calls; estimated \$[0-9.]+ .*hard cap \$1.50. No paid calls/);
   const other = execFileSync(process.execPath, ["scripts/third-provider-trial.ts", "--gemini-model", "gemini-2.5-pro", "--plan"], { cwd: root, encoding: "utf8", env });
   assert.match(other, /Gemini \(gemini-2.5-pro\)/);
 });

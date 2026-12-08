@@ -13,21 +13,22 @@ import { parseVerdict, VERDICT_SCHEMA } from "./verdict.ts";
 
 // USD per million tokens, standard (paid) tier, prompts up to 200k tokens.
 // Thinking tokens are billed as output. Source: Google's Gemini API pricing page,
-// https://ai.google.dev/gemini-api/docs/pricing, as last known to the worker that
-// wrote this file (prices current as of 2025-12; the worker had no network on
-// 2026-12-08). Ada home re-reads that page before the paid run and corrects this
-// table (and `asOf`) if Google's published prices differ; a model with no row
+// https://ai.google.dev/gemini-api/docs/pricing. Ada home checked the 3.1 Pro
+// row on 2026-12-08: above 200k prompt tokens it costs $4 input / $18 output;
+// this trial refuses that tier. Other rows are unverified worker knowledge and
+// must be checked before use. A model with no row
 // here cannot run at all. Implicit-cache discounts are ignored: every prompt
 // token is charged at the full input price, so costs err high.
 export const GEMINI_PRICES_SOURCE = "https://ai.google.dev/gemini-api/docs/pricing";
 export const GEMINI_PRICES_USD_PER_MTOK: Record<string, { input: number; output: number; asOf: string }> = {
-  "gemini-3-pro-preview": { input: 2, output: 12, asOf: "2025-12 (Google pricing page; re-check before the paid run)" },
-  "gemini-2.5-pro": { input: 1.25, output: 10, asOf: "2025-12 (Google pricing page; re-check before the paid run)" },
-  "gemini-2.5-flash": { input: 0.3, output: 2.5, asOf: "2025-12 (Google pricing page; re-check before the paid run)" },
+  "gemini-3.1-pro-preview": { input: 2, output: 12, asOf: "2026-12-08, checked by Ada home on https://ai.google.dev/gemini-api/docs/pricing" },
+  "gemini-3-pro-preview": { input: 2, output: 12, asOf: "2025-12 (unverified worker knowledge; re-check before the paid run)" },
+  "gemini-2.5-pro": { input: 1.25, output: 10, asOf: "2025-12 (unverified worker knowledge; re-check before the paid run)" },
+  "gemini-2.5-flash": { input: 0.3, output: 2.5, asOf: "2025-12 (unverified worker knowledge; re-check before the paid run)" },
 };
-// Default: Google's top model as last known to the worker. Ada home smoke-tests
+// Default: newest Pro model offered to Ada home's key on 2026-12-08. Ada home smoke-tests
 // the exact call and records the model id actually used (--gemini-model).
-export const DEFAULT_GEMINI_MODEL = "gemini-3-pro-preview";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.1-pro-preview";
 const TIER_LIMIT_TOKENS = 200_000; // Above this Google charges a higher rate; never reached here.
 
 function price(model: string) {
