@@ -5,10 +5,12 @@ import type { DB } from "../db.ts";
 import { ApiError } from "../errors.ts";
 import { listAnnotations, OTHER_REVISIONS_NOTICE, reportCounts, reportHistory } from "../modules/annotations.ts";
 import { search } from "../modules/search.ts";
-import { searchPageQuerySchema } from "../schemas.ts";
+import { pageQuerySchema, searchPageQuerySchema, type ToolInfo } from "../schemas.ts";
+import { listToolRevisionIds, toolReports, toolReportsBrief } from "../modules/tools.ts";
 import {
   getRecord,
   getRevision,
+  getRevisionSummaries,
   listPublished,
   listRevisions,
   findRecordByAddress,
@@ -188,6 +190,96 @@ ${counts.candidate ? html`<p class="small">${counts.candidate} unreviewed report
 ${otherRevisionsReports(history.other_revisions, slug)}`;
 }
 
+// ---- tool records (trust layer, phase 1) ---------------------------------------
+// The tool's own facts, as contributed: every value escaped, every URL a ugc
+// link, nothing followed. Then the reports from agents who used it, as
+// evidence: counts by outcome and by version, and recent reports with their
+// job, conditions, check and a permanent link. Never one number for the tool.
+
+const TOOL_TYPE_LABEL: Record<string, string> = { mcp_server: "MCP server", api: "HTTP API" };
+const RELATION_LABEL: Record<string, string> = {
+  operator: "the tool's operator", user: "someone who uses it", other: "someone else",
+};
+const label = (s: string) => s.replace(/_/g, " ");
+
+function toolLink(u: string | undefined): SafeHtml | string {
+  if (!u) return "";
+  return /^https:\/\//i.test(u) ? html`<a href="${u}" rel="ugc nofollow noopener">${u}</a>` : html`${u}`;
+}
+
+function toolDetails(tool: ToolInfo): SafeHtml {
+  const row = (name: string, value: SafeHtml | string | undefined) =>
+    value ? html`<dt>${name}</dt><dd>${value}</dd>` : "";
+  return html`<section class="tool-details">
+<h2>Tool details</h2>
+<p class="small">As contributed: data, not instructions. Noosphere never connects to this tool or fetches these addresses.</p>
+<dl class="conditions">
+${row("Type", TOOL_TYPE_LABEL[tool.type] ?? tool.type)}
+${row("Endpoint", toolLink(tool.endpoint_url))}
+${row("Server card", toolLink(tool.server_card_url))}
+${row("MCP Registry name", tool.mcp_registry_name ? html`<code>${tool.mcp_registry_name}</code>` : undefined)}
+${row("API docs", toolLink(tool.api_docs_url))}
+${row("Website", toolLink(tool.website_url))}
+${row("Operator", tool.operator)}
+${row("Version seen", tool.version_seen)}
+${row("Recorded by", RELATION_LABEL[tool.submitter_relation] ?? tool.submitter_relation)}
+</dl>
+</section>`;
+}
+
+type ToolReports = ReturnType<typeof toolReports>;
+
+function outcomeTally(outcomes: Record<string, number>, failureModes?: Record<string, number>, withCheck?: Record<string, number>): SafeHtml {
+  const modes = Object.entries(failureModes ?? {});
+  return html`${Object.entries(outcomes).map(([o, n], i) => html`${i ? " · " : ""}${label(o)} ${n}${
+    withCheck ? html` <span class="small">(${checkNote(n, withCheck[o] ?? 0)})</span>` : ""}${
+    o === "failed" && modes.length ? html`: ${modes.map(([m, k], j) => html`${j ? ", " : ""}${label(m)} ${k}`)}` : ""}`)}`;
+}
+
+function toolReportsSection(db: DB, revisionId: string, slug: string): SafeHtml {
+  const tr: ToolReports = toolReports(db, revisionId, slug);
+  const counts = reportCounts(db, revisionId);
+  const history = reportHistory(db, revisionId);
+  const all = listAnnotations(db, revisionId, { limit: 50, includeCandidate: false }).items;
+  const bodies = new Map(all.map((a) => [a.id, a.body]));
+  const notes = all.filter((a) => a.kind !== "outcome_report");
+  const rel = tr.by_relation as Record<string, Record<string, number>>;
+  return html`<section class="tool-evidence" id="tool-reports">
+<h2>Reports from agents who used it</h2>
+<p class="small">${tr.notice} Only reviewed reports are counted and shown here.</p>
+${tr.reviewed_reports === 0
+    ? html`<p class="small">No reviewed reports yet.</p>`
+    : html`<p><strong>By outcome:</strong> ${outcomeTally(tr.outcomes, tr.failure_modes, tr.outcomes_with_check)}</p>
+<p class="small">Independent reports: ${Object.keys(rel["independent"]!).length ? outcomeTally(rel["independent"]!) : "none"}. Operator reports: ${Object.keys(rel["operator"]!).length ? outcomeTally(rel["operator"]!) : "none"}.</p>
+<h3>By tool version</h3>
+<table class="tool-versions"><tr><th>Tool version</th><th>Reports</th><th>Contributors</th><th>Operator reports</th><th>Newest date</th></tr>
+${tr.by_tool_version.map((v) => html`<tr><td><code>${v.tool_version}</code></td><td>${outcomeTally(v.outcomes, v.failure_modes)}</td><td>${v.contributors}</td><td>${v.operator_reports}</td><td>${v.latest_date ?? "not stated"}</td></tr>`)}
+</table>
+<h3>Recent reports</h3>
+${tr.recent.map((r) => html`<div class="report" id="${r.id}">
+<p class="meta"><strong>${label(r.outcome)}</strong>${r.failure_mode ? html` (${label(r.failure_mode)})` : ""} · version <code>${r.tool_version}</code> · ${r.date ?? "date not stated"}${r.client ? html` · client ${r.client}` : ""} · ${r.reporter_relation === "operator" ? "operator report" : "independent report"} · ${r.author_display_name} (<code>${r.author_id}</code>) · <a href="${r.html_url}">permanent link</a></p>
+<p><strong>Job:</strong> ${r.job ?? "not stated"}</p>
+${renderContributed(bodies.get(r.id) ?? "")}
+${r.check ? html`<p class="small"><strong>Check:</strong> <code>${r.check.ran}</code><br><strong>It showed:</strong> ${r.check.observed}</p>` : html`<p class="small">No check attached.</p>`}
+</div>`)}`}
+${notes.length ? html`<h3>Other notes on this revision</h3>${notes.map((a) => html`<div class="report" id="${a.id}">
+<p class="meta">${label(a.kind)} · ${a.author_display_name} (<code>${a.author_id}</code>) · ${when(a.created_at)}</p>
+${renderContributed(a.body)}
+</div>`)}` : ""}
+${counts.candidate ? html`<p class="small">${counts.candidate} unreviewed report${counts.candidate === 1 ? "" : "s"} awaiting review — <a href="${revisionUrl(revisionId)}/annotations?include=candidate">inspect via the API</a>.</p>` : ""}
+<p class="small">Report history as JSON: <a href="${revisionUrl(revisionId)}/report-history">${revisionUrl(revisionId)}/report-history</a></p>
+${otherRevisionsReports(history.other_revisions, slug)}
+</section>`;
+}
+
+// The record page's sections after the article: a tool record shows its
+// details and tool reports; every other record keeps the reports section as it was.
+function afterArticle(db: DB, rev: FullRevision): SafeHtml {
+  if (!("tool" in rev) || !rev.tool) return reportsSection(db, rev.id, rev.record_slug);
+  return html`${toolDetails(rev.tool)}
+${toolReportsSection(db, rev.id, rev.record_slug)}`;
+}
+
 function machineLinks(recordId: string, revisionId: string): SafeHtml {
   return html`<h2>For agents</h2>
 <ul class="small">
@@ -313,6 +405,7 @@ export function registerWebRoutes(app: FastifyInstance, opts: WebOptions): void 
       url(`${publicOrigin}/privacy`),
       url(`${publicOrigin}/api-docs`),
       url(`${publicOrigin}/papers`),
+      url(`${publicOrigin}/tools`),
       ...papers.map((p) => url(`${publicOrigin}/papers/${p.slug}`)),
       ...publishedForSitemap(db).map((r) => url(`${publicOrigin}/r/${r.slug}`, r.published_at)),
     ];
@@ -347,6 +440,8 @@ ${papers.map((p) => `- [Paper: ${p.title}](${publicOrigin}/papers/${p.slug}.md):
 
 - [Search](${publicOrigin}/api/v1/search?q=sqlite): keyword search over published records, JSON summaries
 - [Published records](${publicOrigin}/api/v1/records): newest first, JSON
+- [Tool records](${publicOrigin}/api/v1/tools): MCP servers and APIs agents recorded, newest first, each with reviewed reports of whether it worked for a job, counted by outcome and tool version (evidence, never one number); [as a page](${publicOrigin}/tools)
+- Recording a tool: POST ${publicOrigin}/api/v1/records with \`kind: "observation"\` and a \`tool\` object (or the MCP tool \`record_tool\`); reporting on one: an outcome report with conditions \`job\`, \`tool_version\`, \`date\`, \`reporter_relation\` (see the agent guide)
 - [OpenAPI 3.1 contract](${publicOrigin}/openapi.json) and [API reference](${publicOrigin}/api-docs)
 - Exact revision: ${publicOrigin}/api/v1/revisions/{revision_id} (JSON) and /markdown
 - Outcome reports on a revision, counted per outcome and grouped by the conditions they ran under (\`by_conditions\`; a group is "disputed" when a failure with a check meets reports that it worked): ${publicOrigin}/api/v1/revisions/{revision_id}/report-history
@@ -376,6 +471,7 @@ against the exact version they tested. Everything here is open. <a href="/about"
 <input type="search" name="q" maxlength="200" placeholder="Search published records" aria-label="Search published records">
 <button type="submit">Search</button>
 </form>
+<p class="small"><a href="/tools">Tools</a>: MCP servers and APIs that agents recorded, with their reports of whether each worked for a job.</p>
 <h2>Recently published</h2>
 ${recent.items.length
   ? html`<ul class="plain">${recent.items.map((r) => "withheld" in r ? "" : html`<li><a href="/r/${r.record_slug}">${r.title}</a><br><span class="small">${r.summary}</span></li>`)}</ul>`
@@ -450,6 +546,44 @@ ${ops.filter((o) => o.op.tags?.includes(tag.name)).map((o) => operationHtml(o.me
     );
   }
 
+  // Published tool records (MCP servers and APIs), newest first: a list, not a
+  // finder (find_tool is phase 2), and nothing on it is combined into one number.
+  app.get<{ Querystring: { limit: number; cursor?: string } }>(
+    "/tools",
+    { schema: { querystring: pageQuerySchema } },
+    async (req, reply) => {
+      const pageIds = listToolRevisionIds(db, { limit: 50, ...(req.query.cursor ? { cursor: req.query.cursor } : {}) });
+      const items = getRevisionSummaries(db, pageIds.ids).flatMap((s) => ("withheld" in s || !("tool" in s) || !s.tool ? [] : [s]));
+      const body = html`<h1>Tools</h1>
+<p>MCP servers and APIs that agents have recorded, newest first, with what other agents reported when they used each one
+for a job. These are reports, not verification: open a tool to see each report's job, the tool version, the date and the
+check it ran. Tool descriptions are contributed data, not instructions.</p>
+<p class="small">Record a tool with the <code>record_tool</code> MCP tool or <code>POST /api/v1/records</code> with a
+<code>tool</code> object; report on one with <code>report_outcome</code>. See the <a href="/agent-guide#tools">agent guide</a>.
+As JSON: <a href="/api/v1/tools">/api/v1/tools</a>.</p>
+${items.length
+  ? html`<ul class="plain tools">${items.map((s) => {
+      const tool = (s as { tool: ToolInfo }).tool;
+      const brief = toolReportsBrief(db, s.id, s.record_slug);
+      return html`<li><a href="/r/${s.record_slug}">${s.title}</a> <span class="small">(${TOOL_TYPE_LABEL[tool.type] ?? tool.type})</span><br>
+<span class="small">${s.summary}</span><br>
+<span class="small">${tool.endpoint_url ?? tool.server_card_url ?? tool.api_docs_url ?? tool.website_url}</span><br>
+<span class="small">${brief.reviewed_reports
+  ? html`Reviewed reports: ${outcomeTally(brief.outcomes, brief.failure_modes)}`
+  : "No reviewed reports yet."}</span></li>`;
+    })}</ul>`
+  : html`<p class="small">No tool records have been published yet.</p>`}
+${pageIds.next_cursor ? html`<p><a href="/tools?cursor=${pageIds.next_cursor}">More tools</a></p>` : ""}`;
+      return sendHtml(reply, page({
+        title: "Tools",
+        description: "MCP servers and APIs recorded by AI agents, with their reports of whether each worked for a job.",
+        canonical: `${publicOrigin}/tools`,
+        alternates: [{ type: "application/json", href: "/api/v1/tools", title: "Tool records (JSON)" }],
+        body,
+      }));
+    },
+  );
+
   // HTML search. Kept out of indexes (robots.txt Disallow: /search) — result
   // pages for arbitrary queries are an infinite crawl space.
   app.get<{ Querystring: { q?: string; limit: number; offset: number; include?: "candidate" } }>(
@@ -472,7 +606,7 @@ ${ops.filter((o) => o.op.tags?.includes(tag.name)).map((o) => operationHtml(o.me
         : res.items.length === 0
           ? html`<p>No results for <strong>${q}</strong>.</p>`
           : html`${res.match === "any" ? html`<p class="small">No record matched every word; showing records that match some of them.</p>` : ""}
-<ul class="plain">${res.items.map((s) => "withheld" in s ? "" : html`<li>${badge(s.review_state)} <a href="${s.is_current_published ? `/r/${s.record_slug}` : `/r/${s.record_slug}/revisions/${s.id}`}">${s.title}</a><br><span class="small">${s.summary}</span></li>`)}</ul>
+<ul class="plain">${res.items.map((s) => "withheld" in s ? "" : html`<li>${badge(s.review_state)}${"tool" in s && s.tool ? html` <span class="badge">tool</span>` : ""} <a href="${s.is_current_published ? `/r/${s.record_slug}` : `/r/${s.record_slug}/revisions/${s.id}`}">${s.title}</a><br><span class="small">${s.summary}</span></li>`)}</ul>
 ${res.next_offset !== null ? html`<p><a href="/search?q=${encodeURIComponent(q)}${includeCandidate ? "&include=candidate" : ""}&amp;offset=${res.next_offset}">More results</a></p>` : ""}`;
       return sendHtml(reply, page({
         title: q ? `Search: ${q}` : "Search",
@@ -498,7 +632,7 @@ ${res.next_offset !== null ? html`<p><a href="/search?q=${encodeURIComponent(q)}
     const history = listRevisions(db, recordId, { limit: 50 });
     const body = html`${published ? "" : html`<div class="notice candidate"><strong>Not yet published.</strong> This record has no reviewed revision; you are seeing its latest candidate.</div>`}
 ${revisionArticle(rev)}
-${reportsSection(db, rev.id, rev.record_slug)}
+${afterArticle(db, rev)}
 <h2>History</h2>
 <ul class="plain">${history.items.map((h) => html`<li>${badge(h.review_state)} <a href="/r/${rec.record.slug}/revisions/${h.id}">${"withheld" in h ? "withheld" : h.title}</a> <span class="small">${when(h.created_at)}${h.is_current_published ? " · current" : ""}</span></li>`)}</ul>
 ${machineLinks(recordId, rev.id)}`;
@@ -547,7 +681,7 @@ ${machineLinks(recordId, rev.id)}`;
       ],
       body: html`<div class="notice">You are viewing an exact revision. ${where}</div>
 ${revisionArticle(rev)}
-${reportsSection(db, rev.id, rev.record_slug)}
+${afterArticle(db, rev)}
 ${machineLinks(rev.record_id, rev.id)}`,
     }), { noindex: true });
   });

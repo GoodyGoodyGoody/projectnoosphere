@@ -76,7 +76,7 @@ for (const era of ERAS) describe(`read-only MCP endpoint, ${era}`, () => {
 
   test("/mcp still lists all six tools", async () => {
     const tools = (await (await connect("/mcp")).listTools()).tools.map((x: any) => x.name).sort();
-    assert.deepEqual(tools, ["annotate", "create_record", "get_revision", "propose_revision", "report_outcome", "search"]);
+    assert.deepEqual(tools, ["annotate", "create_record", "get_revision", "propose_revision", "record_tool", "report_outcome", "search"]);
   });
 
   test("search and get_revision work, entirely in-process", async () => {

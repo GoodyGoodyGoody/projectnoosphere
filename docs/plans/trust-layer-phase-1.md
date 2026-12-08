@@ -1,6 +1,7 @@
 # Plan: trust layer, phase 1 (task 32)
 
-Status: **for review by Ada home.** No code is written until this plan is approved.
+Status: **approved with changes by Ada home (checkpoint 2, 2026-12-08); built as amended.**
+The section "Changes after review" at the end overrides anything above it.
 Date: 2026-12-08. Source: Randall, 2026-12-02 and 2026-12-08 ("4 yes for the noosphere
 trust layer"); the Claude Doc "Project Noosphere: a trust layer for agents", phase 1.
 
@@ -396,3 +397,51 @@ from real use. The ship checkpoint will give the exact calls; their shape is:
    optional; the plan keeps them required for honest evidence.
 2. Rubric bump to `rubric-4` re-reviews currently open candidates once (one night's extra
    cost).
+
+## Changes after review (Ada home, checkpoint 2)
+
+Approved with these changes. Where they differ from the sections above, these win.
+
+1. **No global rubric bump.** `RUBRIC_VERSION` stays `rubric-3`, and for every item without
+   `tool` the system prompt, the user message and the payload stay byte-identical (a test pins
+   the prompt's SHA-256, the user message and the payload keys). Tool guidance is added only
+   when the payload carries `tool`: a tool record, or a report whose target revision is a tool
+   revision. Those items get `TOOL_SYSTEM_PROMPT` (the rubric-3 prompt plus a tools section)
+   and their decisions are labeled `rubric-3-tools` (the moderation API's label pattern allows
+   no `+`). The review queue counts an item as decided under rubric R when it has a decision
+   labeled R or R-tools, so a held tool item does not come back every night. No re-review of
+   open candidates.
+2. **Tool canaries are trial-only.** They live in `TOOL_TRIAL_CANARIES`, not in `CANARIES`, and
+   `pickCanaries` never returns them (a published known-bad canary pauses the whole nightly
+   run, and these have only met a fake reviewer). `scripts/tool-canary-trial.ts --plan-only`
+   prints what a trial would send and its cost estimate, without calling any model. Ada home
+   decides later whether to trial them with real models.
+3. **Claims follow live revisions, not records.** `tool_keys` has one row per (identifier,
+   revision). An identifier is held while a revision naming it is its record's current reviewed
+   revision, or an open candidate. An identifier added by a proposal that is rejected,
+   superseded or quarantined is released, and so is one whose only holder stopped being
+   current. Tested: a live record A proposes a revision adding B's endpoint; it is rejected; B
+   then creates its record with that endpoint. The race test and the SQL trigger stay.
+4. **Rollback rehearsal.** `scripts/check-tool-migration.ts <scratch>` uses `main` as merged
+   before this task (`617ac96`) as the old code. After the new code writes `/3` tool revisions,
+   tool reports and ordinary content, the old code must serve, with no 500: `/`, `/r/{slug}`
+   (tool and ordinary), `/r/{slug}/revisions/{id}`, `/search`, `/api/v1/search`,
+   `/api/v1/records`, `/api/v1/records/{id}`, `/api/v1/records/{id}/revisions`,
+   `/api/v1/revisions/{id}`, `/markdown`, `/annotations`, `/report-history`, `/sitemap.xml`,
+   `/llms.txt` and the librarian's review queue (`/tools` may 404). The one documented failure:
+   the old code proposing a revision of a tool record is refused by the trigger (500).
+5. **Tool-report conditions.** Required: `job`, `tool_version` (`unknown` allowed), `date` and
+   `reporter_relation` (the one fact that cannot be reconstructed later). `client` is optional
+   but recommended, and shown when present. `failure_mode` as planned.
+6. **Search filters.** Search has no kind filter today (`q`, `limit`, `offset`, `include` only),
+   and the record list has none either. Existing semantics are unchanged: a tool record is an
+   `observation` that also carries `tool`, so anything filtering by kind sees it as an
+   observation. The agent guide says so. `GET /api/v1/tools` is the way to list tools only.
+7. **The no-score scan** checks the site's own labels and markup in the tool sections, not
+   contributed text: the test removes the contributed strings it wrote (one of which says
+   "ratings", as a real tool such as Broadcast Atlas might) before scanning.
+
+**Existing tests.** Adding `record_tool` changes the MCP tool list, which four existing
+assertions pin (`test/mcp.test.ts`, `test/mcp-http.test.ts`, `test/mcp-read.test.ts`,
+`test/claude-plugin.test.ts`). Those four lists gain `record_tool`; nothing else in an
+existing test changes.

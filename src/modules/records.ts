@@ -6,8 +6,9 @@ import { revisionHash, revisionHashSchema } from "../hash.ts";
 import { isBareSuccess } from "../check.ts";
 import { newId } from "../ids.ts";
 import { moderationLog } from "./log.ts";
-import type { ProposalInput, RevisionInput, RevisionVerify, SourceRef } from "../schemas.ts";
+import type { ProposalInput, RevisionInput, RevisionVerify, SourceRef, ToolInfo } from "../schemas.ts";
 import { nowIso } from "../time.ts";
+import { assertKeysFree, checkToolInput, insertToolKeys, isToolRecord, toolTexts, websiteDuplicateFlag } from "./tools.ts";
 
 // ---- trust notice -----------------------------------------------------------
 
@@ -86,6 +87,8 @@ function revisionTexts(input: RevisionInput): Record<string, string> {
     if (l.note) t[`links[${i}].note`] = l.note;
   });
   for (const [k, v] of Object.entries(input.conditions ?? {})) t[`conditions.${k}`] = String(v);
+  // Tool revisions only: an ordinary revision has no tool, so its texts are unchanged.
+  Object.assign(t, toolTexts(input.tool));
   return t;
 }
 
@@ -93,9 +96,10 @@ function revisionTexts(input: RevisionInput): Record<string, string> {
 // source; clearly labeled hypotheses and observations may stand on their own.
 // Credentials are refused here, before anything is written. Returns the gate's
 // flags for everything else it noticed.
-function checkRevisionInput(db: DB, input: RevisionInput): GateFlag[] {
+function checkRevisionInput(db: DB, input: RevisionInput, recordId: string | null = null): GateFlag[] {
   const texts = revisionTexts(input);
   refuseSecrets(texts);
+  checkToolInput(input);
   if (input.verify && (!input.verify.run.trim() || !input.verify.expect.trim() || isBareSuccess(input.verify.expect))) {
     throw invalid("verify", "state the check to run and an observable expected result; an exit code alone does not show the result");
   }
@@ -107,6 +111,8 @@ function checkRevisionInput(db: DB, input: RevisionInput): GateFlag[] {
   const flags = scanFlags(texts);
   const dup = duplicateOf(db, input.title, input.body_markdown);
   if (dup) flags.push({ code: "duplicate", field: "body_markdown", message: `same title and body as ${dup}` });
+  const sameSite = websiteDuplicateFlag(db, input.tool, recordId);
+  if (sameSite) flags.push(sameSite);
   return flags;
 }
 
@@ -130,11 +136,14 @@ export function createRecord(
       const recordId = newId("rec");
       const revisionId = newId("rev");
       const now = nowIso();
+      // One live record per identifier: refuse with a pointer, never merge.
+      if (input.tool) assertKeysFree(db, input.tool, null);
 
       db.prepare(
         `INSERT INTO records (id, slug, current_revision_id, created_by, created_at, updated_at)
          VALUES (?, ?, NULL, ?, ?, ?)`,
       ).run(recordId, provisionalSlug(recordId), actor.contributorId, now, now);
+      if (input.tool) db.prepare("INSERT INTO tool_records (record_id, created_at) VALUES (?, ?)").run(recordId, now);
 
       insertRevision(db, {
         id: revisionId,
@@ -147,6 +156,7 @@ export function createRecord(
         created_at: now,
         flags,
       });
+      if (input.tool) insertToolKeys(db, input.tool, recordId, revisionId, now);
       return { recordId, revisionId, flags };
     })
     .immediate();
@@ -164,13 +174,22 @@ export function proposeRevision(
   opts: CreateRecordOptions,
 ): { revisionId: string; flags: GateFlag[] } {
   const { base_revision_id, parent_revision_id, ...content } = input;
-  const flags = checkRevisionInput(db, content);
+  const flags = checkRevisionInput(db, content, recordId);
   return db
     .transaction(() => {
       const rec = db.prepare("SELECT current_revision_id FROM records WHERE id = ?").get(recordId) as
         | { current_revision_id: string | null }
         | undefined;
       if (!rec) throw notFound("record");
+      // A tool record stays a tool record, and only tool records carry a tool.
+      const toolRecord = isToolRecord(db, recordId);
+      if (toolRecord && !content.tool) {
+        throw invalid("tool", "this is a tool record: a revision of it must carry tool (copy the current one and change what changed)");
+      }
+      if (!toolRecord && content.tool) {
+        throw invalid("tool", "only a tool record carries tool; record a new tool with POST /api/v1/records (or the record_tool MCP tool)");
+      }
+      if (content.tool) assertKeysFree(db, content.tool, recordId);
       if (rec.current_revision_id !== base_revision_id) {
         throw conflict(
           "stale_base",
@@ -200,6 +219,7 @@ export function proposeRevision(
         created_at: now,
         flags,
       });
+      if (content.tool) insertToolKeys(db, content.tool, recordId, revisionId, now);
       db.prepare("UPDATE records SET updated_at = ? WHERE id = ?").run(now, recordId);
       return { revisionId, flags };
     })
@@ -237,13 +257,14 @@ function insertRevision(
     content_license: r.content_license,
     created_at: r.created_at,
     ...(r.input.verify ? { verify: r.input.verify } : {}),
+    ...(r.input.tool ? { tool: r.input.tool as unknown as Record<string, unknown> } : {}),
   };
   const content_hash = revisionHash(fields);
   db.prepare(
     `INSERT INTO revisions (id, record_id, base_revision_id, parent_revision_id, author_id,
        kind, title, summary, body_markdown, tags, sources, conditions, links,
-       content_license, hash_schema, content_hash, created_at, verify_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       content_license, hash_schema, content_hash, created_at, verify_json, tool_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     fields.id, fields.record_id, fields.base_revision_id, fields.parent_revision_id,
     fields.author_id, fields.kind, fields.title, fields.summary, fields.body_markdown,
@@ -251,6 +272,7 @@ function insertRevision(
     JSON.stringify(fields.conditions), JSON.stringify(fields.links),
     fields.content_license, revisionHashSchema(fields), content_hash, fields.created_at,
     fields.verify ? JSON.stringify(fields.verify) : null,
+    fields.tool ? JSON.stringify(fields.tool) : null,
   );
   db.prepare(
     "INSERT INTO revision_review (revision_id, state, reason, updated_at, gate_flags) VALUES (?, 'candidate', NULL, ?, ?)",
@@ -261,6 +283,8 @@ function insertRevision(
 
 interface RevisionRow {
   verify_json: string | null;
+  // Present from migration 010; NULL except on tool revisions.
+  tool_json?: string | null;
   id: string;
   record_id: string;
   record_slug: string;
@@ -331,6 +355,9 @@ export function revisionView(row: RevisionRow) {
     content_license: row.content_license,
     hash_schema: row.hash_schema,
     content_hash: row.content_hash,
+    // Tool revisions only (hash schema /3): every other revision's output keeps
+    // exactly its old keys. Contributed, untrusted text like the rest.
+    ...(row.tool_json ? { tool: JSON.parse(row.tool_json) as ToolInfo } : {}),
   };
 }
 
