@@ -3,6 +3,7 @@ import { ApiError, conflict, invalid, type FieldError } from "../errors.ts";
 import type { GateFlag } from "../gate.ts";
 import {
   FAILURE_MODES,
+  OUTCOMES,
   REPORTER_RELATIONS,
   TOOL_REPORT_LIMITS,
   TOOL_URL_FIELDS,
@@ -44,7 +45,8 @@ export function publicUrlProblem(raw: string): string | null {
     return "must name a public host, not an IP address";
   }
   if (host === "localhost" || !host.includes(".") || host.endsWith(".")) return "must name a public host (a full domain name)";
-  if (PRIVATE_SUFFIXES.some((s) => host.endsWith(s)) || ["example.com", "example.org", "example.net"].includes(host)) {
+  const exampleDomain = ["example.com", "example.org", "example.net"].some((d) => host === d || host.endsWith(`.${d}`));
+  if (PRIVATE_SUFFIXES.some((s) => host.endsWith(s)) || exampleDomain) {
     return "must name a public service, not a private, test or example host";
   }
   return null;
@@ -251,6 +253,14 @@ interface ToolReportRow {
 
 const s = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 const bump = (o: Record<string, number>, k: string) => { o[k] = (o[k] ?? 0) + 1; };
+// Counts in a fixed order (the outcome and failure-mode lists), so a page
+// always reads the same way; unknown keys (none expected) keep their order after.
+function ordered(o: Record<string, number>, order: readonly string[]): Record<string, number> {
+  const keys = [...order.filter((k) => k in o), ...Object.keys(o).filter((k) => !order.includes(k))];
+  return Object.fromEntries(keys.map((k) => [k, o[k]!]));
+}
+const byOutcome = (o: Record<string, number>) => ordered(o, OUTCOMES);
+const byMode = (o: Record<string, number>) => ordered(o, FAILURE_MODES);
 
 // Reviewed outcome reports on ONE exact tool revision, summarized. Reports on
 // other revisions of the record stay apart (reportHistory's other_revisions).
@@ -320,14 +330,20 @@ export function toolReports(db: DB, revisionId: string, slug: string) {
   // Newest reported first.
   const byVersion = [...versions.values()]
     .sort((a, b) => (a.latest_at < b.latest_at ? 1 : a.latest_at > b.latest_at ? -1 : 0))
-    .map(({ authors, ...v }) => ({ ...v, contributors: authors.size }));
+    .map(({ authors, ...v }) => ({
+      ...v,
+      outcomes: byOutcome(v.outcomes),
+      outcomes_with_check: byOutcome(v.outcomes_with_check),
+      failure_modes: byMode(v.failure_modes),
+      contributors: authors.size,
+    }));
   return {
     notice: TOOL_REPORTS_NOTICE,
     reviewed_reports: rows.length,
-    outcomes,
-    outcomes_with_check: withCheck,
-    failure_modes: failureModes,
-    by_relation: byRelation,
+    outcomes: byOutcome(outcomes),
+    outcomes_with_check: byOutcome(withCheck),
+    failure_modes: byMode(failureModes),
+    by_relation: { independent: byOutcome(byRelation["independent"]!), operator: byOutcome(byRelation["operator"]!) },
     by_tool_version: byVersion,
     recent,
   };
