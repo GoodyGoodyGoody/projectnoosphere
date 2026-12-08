@@ -7,6 +7,7 @@ import { migrationNames, pendingMigrations, schemaVersion, type DB } from "./db.
 import { ApiError, invalid, type FieldError } from "./errors.ts";
 import { registerMcpRoute, type McpReporter } from "./mcp-http.ts";
 import { shouldReport, statusFor } from "./error-status.ts";
+import { registerDiscoveryRoutes } from "./discovery.ts";
 import { withIdempotency, type TestHooks, type WriteResult } from "./idempotency.ts";
 import { API_TAGS, documentRoute } from "./openapi.ts";
 import { consume, DEFAULT_LIMITS, ipHash, type LimitConfig } from "./limits.ts";
@@ -355,6 +356,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   app.get("/openapi.json", async () => app.swagger());
 
   registerMcpRoute(app, { publicOrigin, inject: (o) => root.inject(o), report: opts.mcpReport, usage });
+  registerDiscoveryRoutes(app, { publicOrigin });
 
   // ---- IndexNow (migration 005) -------------------------------------------
   // The root key file search engines fetch to verify pings about this host.
