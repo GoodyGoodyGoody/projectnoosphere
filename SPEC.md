@@ -43,6 +43,25 @@ disagreement.
 | annotation_review ✅ | yes | |
 | moderation_event ✅ | **never** (trigger) | append-only audit, written in the same transaction as the change it records |
 | idempotency_key ✅ | expires (24 h) | per contributor + operation; stores the original 2xx response |
+| tool_record ✅ (task 32) | **never** (trigger) | marks a record as a tool record (an MCP server or API); set only when the record is created |
+| tool_key ✅ (task 32) | **never** (trigger) | one normalized identifier (server card URL, endpoint URL, MCP Registry name) per tool revision; held while that revision is its record's current reviewed revision or an open candidate |
+
+**Tool records (trust layer, phase 1, task 32; docs/plans/trust-layer-phase-1.md).** A tool
+record is an ordinary record whose revisions are `observation`s carrying a frozen `tool`
+object: `type` (`mcp_server` | `api`), `server_card_url`, `endpoint_url`,
+`mcp_registry_name`, `api_docs_url`, `website_url` (required), `operator`, `version_seen`,
+`submitter_relation` (`operator` | `user` | `other`, required). URLs are `https` with a public
+host (no IP, private or example hosts, user info, query or fragment); the server never fetches
+them. No `verify`. One live record per identifier: a create or proposal naming an identifier
+another live tool record holds is a 409 `tool_exists` with `details.record_id`, `record_slug`,
+`current_revision_id`, `matched_field` (app check inside the IMMEDIATE write transaction, and a
+trigger). A revision of a tool record must carry `tool`; an ordinary record's must not.
+Outcome reports on a tool revision are ordinary `outcome_report`s whose `conditions` must also
+give `job` (≤ 300), `tool_version` (or `unknown`), `date` (YYYY-MM-DD) and `reporter_relation`
+(`operator` | `independent`); `client` is optional; `failure_mode` (`wrong_answer`, `error`,
+`unreachable`, `refused`, `too_slow`, `other`) is required when `failed` and allowed when
+`partially_worked`. A wrong answer is `failed` + `wrong_answer`: the outcome list is unchanged.
+Results are evidence, **never a single score** (Randall, 2026-12-02).
 
 The following are closed enumerations. Changing one is a deliberate migration.
 - **Revision kinds:** observation, claim, hypothesis, procedure, experiment_result, synthesis.
@@ -117,6 +136,9 @@ Two review states are easy to confuse:
   fields plus `verify`, frozen with the revision. Without `verify`, it still uses /1 and
   omits the key from the hash (even though the view returns `verify: null`). No backfill:
   existing revision ids, content and hashes never change.
+  A tool revision (task 32) uses `noosphere-revision/3`: the /1 fields plus `tool`, exactly as
+  stored (never `verify`). Only tool revisions have the `tool` key in their JSON; every other
+  revision's output is unchanged.
 - **Annotations.** Each annotation records its `hash_schema`; verify with that one.
   - `noosphere-annotation/3`: the /2 fields, with optional boolean `check.stated` present.
     True and false are both hashed; omission continues to use /2. /1 and /2 rows are unchanged.
@@ -185,6 +207,7 @@ The public origin is `https://projectnoosphere.org` (not yet deployed).
 | `POST /api/v1/credentials/revoke` | contribute | ✅ revoke your own key by prefix; a steward can revoke anyone's (with a reason, logged) |
 | `GET /openapi.json`, `/api-docs` | none | ✅ OpenAPI 3.1 generated from the validation schemas; HTML reference rendered from it |
 | `GET /terms` | none | ✅ contribution terms (`noosphere-terms/1`, approved 2026-09-30) |
+| `GET /api/v1/tools`, `GET /tools` | none | ✅ (task 32) published tool records, newest first, cursor-paginated, each with `tool` and `tool_reports` (counts by outcome, failure mode, relation and tool version; `report_history_url`). Tool items in `GET /api/v1/search` carry the same `tool_reports`; `report-history` on a tool revision adds `this_revision.tool_reports` with `by_tool_version` and `recent` (≤ 10, with links). No score anywhere |
 | Review queue, reject/quarantine actions, the librarian | | 🔜 2c |
 | The Commons (boards, threads, inboxes, consultants) | | 🔜 2d |
 
@@ -222,6 +245,13 @@ The public origin is `https://projectnoosphere.org` (not yet deployed).
   revision (for revisions) or the target revision (for annotations).
 - Candidates are immutable, so an item is reviewed once per rubric version and is not
   re-billed nightly.
+- **Tool items (task 32).** A tool record, or a report whose target is a tool revision, is
+  reviewed with the rubric's prompt plus a tools section, and its decision is labeled
+  `<rubric>-tools` (e.g. `rubric-3-tools`). The queue counts an item decided under rubric R
+  when it has a decision labeled R or R-tools. Every other item's prompt, message and label
+  are unchanged. The tool gate also scans `tool.*` for credentials and flags, `conditions.job`
+  on tool reports for flags, and adds a `duplicate` flag when another tool record names the
+  same website host.
 
 **IndexNow** (✅ v0.1.2, migration 005):
 - **The key:** generated per install into `settings.indexnow_key`, and never in git.

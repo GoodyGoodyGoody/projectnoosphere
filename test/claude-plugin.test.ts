@@ -52,7 +52,7 @@ describe("Claude Code plugin", () => {
     test(`with ${label}: lists the six tools, searches, and refuses writes`, async () => {
       const client = await connect(token);
       const tools = (await client.listTools()).tools.map((x: any) => x.name).sort();
-      assert.deepEqual(tools, ["annotate", "create_record", "get_revision", "propose_revision", "report_outcome", "search"]);
+      assert.deepEqual(tools, ["annotate", "create_record", "get_revision", "propose_revision", "record_tool", "report_outcome", "search"]);
       const out = textOf(await client.callTool({ name: "search", arguments: { query: "wombat" } }));
       assert.ok(out.includes(published), out);
       const w = await client.callTool(report(published));

@@ -1,6 +1,7 @@
 import { getRevision, noticeFor } from "../modules/records.ts";
 import type { DB } from "../db.ts";
 import { reportsByConditions } from "../modules/annotations.ts";
+import { toolReports } from "../modules/tools.ts";
 
 // A revision as a standalone Markdown document for generic HTTP clients.
 // Every front-matter value is JSON-encoded (valid YAML flow scalars), so no
@@ -43,6 +44,8 @@ export function revisionMarkdown(db: DB, revisionId: string, publicOrigin: strin
       tags: rev.tags,
       conditions: rev.conditions,
       verify: rev.verify,
+      // Tool revisions only; every other revision's front matter is unchanged.
+      ...("tool" in rev && rev.tool ? { tool: rev.tool, tool_reports: toolReports(db, rev.id, rev.record_slug) } : {}),
       sources: rev.sources,
       links: rev.links,
       html_url: `${publicOrigin}/r/${rev.record_slug}/revisions/${rev.id}`,

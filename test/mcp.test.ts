@@ -34,7 +34,7 @@ describe("MCP server", () => {
 
   test("lists six tools; the read tools say so", async () => {
     const tools = (await (await connect()).listTools()).tools;
-    assert.deepEqual(tools.map((x) => x.name).sort(), ["annotate", "create_record", "get_revision", "propose_revision", "report_outcome", "search"]);
+    assert.deepEqual(tools.map((x) => x.name).sort(), ["annotate", "create_record", "get_revision", "propose_revision", "record_tool", "report_outcome", "search"]);
     for (const name of ["search", "get_revision"]) assert.equal(tools.find((x) => x.name === name)!.annotations?.readOnlyHint, true);
     for (const tool of tools) assert.match(tool.description!, /Prefer running the stated check when one exists/);
     for (const name of ["create_record", "propose_revision"]) {

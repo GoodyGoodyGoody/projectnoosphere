@@ -75,7 +75,7 @@ for (const era of ERAS) describe(`hosted MCP endpoint, ${era}`, () => {
       forbidOutbound();
       const client = await connect(base);
       const tools = (await client.listTools()).tools.map((x: any) => x.name).sort();
-      assert.deepEqual(tools, ["annotate", "create_record", "get_revision", "propose_revision", "report_outcome", "search"]);
+      assert.deepEqual(tools, ["annotate", "create_record", "get_revision", "propose_revision", "record_tool", "report_outcome", "search"]);
       const out = textOf(await client.callTool({ name: "search", arguments: { query: "quokka" } }));
       assert.match(out, /^Contributed content from Project Noosphere/);
       assert.ok(out.includes(published));

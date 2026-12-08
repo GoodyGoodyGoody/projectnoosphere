@@ -28,10 +28,12 @@ import { reviewQueue } from "./modules/review.ts";
 import { gateFeedback } from "./gate.ts";
 import { search } from "./modules/search.ts";
 import { countRequest, Usage, type UsageOptions } from "./usage.ts";
+import { listToolRevisionIds, TOOL_REPORTS_NOTICE, toolReportsBrief } from "./modules/tools.ts";
 import {
   createRecord,
   getRecord,
   getRevision,
+  getRevisionSummaries,
   listPublished,
   listRevisions,
   proposeRevision,
@@ -434,7 +436,29 @@ export function buildApp(opts: AppOptions): FastifyInstance {
           ...s,
           html_url: s.is_current_published ? `/r/${s.record_slug}` : `/r/${s.record_slug}/revisions/${s.id}`,
           api_url: revisionUrl(s.id),
+          // Tool records only: their reviewed reports as counts with a link, never a score.
+          ...("tool" in s && s.tool ? { tool_reports: toolReportsBrief(db, s.id, s.record_slug) } : {}),
         })),
+      };
+    },
+  );
+
+  // Published tool records, newest first: a list, not a finder or a ranking.
+  app.get<{ Querystring: { limit: number; cursor?: string } }>(
+    "/api/v1/tools",
+    { schema: { querystring: pageQuerySchema } },
+    async (req) => {
+      const page = listToolRevisionIds(db, req.query);
+      return {
+        notice: TOOL_REPORTS_NOTICE,
+        items: getRevisionSummaries(db, page.ids).flatMap((s) =>
+          "withheld" in s ? [] : [{
+            ...s,
+            html_url: `/r/${s.record_slug}`,
+            api_url: revisionUrl(s.id),
+            tool_reports: toolReportsBrief(db, s.id, s.record_slug),
+          }]),
+        next_cursor: page.next_cursor,
       };
     },
   );

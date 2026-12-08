@@ -6,7 +6,7 @@ import { buildNoosphereMcp } from "../mcp/server.ts";
 import { triageMcpError } from "./error-status.ts";
 import { INNER_HEADER, type Usage } from "./usage.ts";
 
-// The hosted MCP endpoint: /mcp serves the same six tools as mcp/server.ts to
+// The hosted MCP endpoint: /mcp serves the same seven tools as mcp/server.ts to
 // clients that connect by URL; /mcp/read serves only the two read tools, with
 // no authentication at all. createMcpHandler (SDK v2) speaks protocol
 // revision 2026-07-28 AND falls back to stateless 2025-era serving, per

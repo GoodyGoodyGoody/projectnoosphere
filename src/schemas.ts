@@ -63,7 +63,54 @@ export interface RevisionInput {
   conditions?: Conditions;
   links?: LinkRef[];
   verify?: RevisionVerify;
+  tool?: ToolInfo;
 }
+
+// ---- tool records (trust layer, phase 1) --------------------------------------
+// A tool record is an observation whose revisions carry this frozen object.
+// Every value is contributed, untrusted text: shown as data, never followed,
+// and no URL in it is ever fetched by the server.
+export const TOOL_TYPES = ["mcp_server", "api"] as const;
+export const SUBMITTER_RELATIONS = ["operator", "user", "other"] as const;
+export const TOOL_URL_FIELDS = ["server_card_url", "endpoint_url", "api_docs_url", "website_url"] as const;
+
+export interface ToolInfo {
+  type: (typeof TOOL_TYPES)[number];
+  server_card_url?: string;
+  endpoint_url?: string;
+  mcp_registry_name?: string;
+  api_docs_url?: string;
+  website_url: string;
+  operator?: string;
+  version_seen?: string;
+  submitter_relation: (typeof SUBMITTER_RELATIONS)[number];
+}
+
+// Conditions an outcome report on a tool revision carries (checked in code,
+// since conditions stay a free key/value object for every other report).
+export const REPORTER_RELATIONS = ["operator", "independent"] as const;
+export const FAILURE_MODES = ["wrong_answer", "error", "unreachable", "refused", "too_slow", "other"] as const;
+export const TOOL_REPORT_LIMITS = { job: 300, toolVersion: 100, client: 200 } as const;
+
+const toolUrl = { type: "string", minLength: 9, maxLength: 500, pattern: "^https://[^\\s]+$" } as const;
+const plainText = (max: number) => ({ type: "string", minLength: 1, maxLength: max, pattern: "^[^\\p{C}]+$" }) as const;
+
+export const toolSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["type", "website_url", "submitter_relation"],
+  properties: {
+    type: { type: "string", enum: TOOL_TYPES },
+    server_card_url: toolUrl,
+    endpoint_url: toolUrl,
+    mcp_registry_name: { type: "string", minLength: 3, maxLength: 200, pattern: "^[A-Za-z0-9.-]+/[A-Za-z0-9._-]+$" },
+    api_docs_url: toolUrl,
+    website_url: toolUrl,
+    operator: plainText(200),
+    version_seen: plainText(100),
+    submitter_relation: { type: "string", enum: SUBMITTER_RELATIONS },
+  },
+} as const;
 
 export interface RevisionVerify {
   run: string;
@@ -145,6 +192,7 @@ export const revisionInputSchema = {
         expect: { type: "string", minLength: 1, maxLength: LIMITS.checkObserved },
       },
     },
+    tool: toolSchema,
     links: {
       type: "array",
       maxItems: LIMITS.links,

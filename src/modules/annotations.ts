@@ -10,6 +10,7 @@ import { LIMITS, OUTCOMES_NEEDING_CHECK, type AnnotationInput, type OutcomeCheck
 import { nowIso } from "../time.ts";
 import { groupByConditions } from "./conditions.ts";
 import { getRevision } from "./records.ts";
+import { checkToolReport, isToolRevision, toolReports } from "./tools.ts";
 
 // Every annotation targets one exact revision, fixed at creation. A report that
 // something "worked" on revision 1 never becomes a report about revision 4.
@@ -97,7 +98,15 @@ export function createAnnotation(
     .get(revisionId) as { state: string } | undefined;
   // A quarantined revision is withheld everywhere; it does not take new reports.
   if (!target || target.state === "quarantined") throw notFound("revision");
+  // A report about a tool says what job, which version, when, and whether the
+  // reporter runs the tool: all missing keys listed in one 400.
+  const onTool = isToolRevision(db, revisionId);
+  if (onTool) checkToolReport(input);
   const flags = checkAnnotationInput(db, actor, revisionId, input);
+  // On tool reports only, the job is scanned too (fix reports' flags are unchanged).
+  if (onTool && input.kind === "outcome_report" && typeof input.conditions?.["job"] === "string") {
+    flags.push(...scanFlags({ "conditions.job": input.conditions["job"] }));
+  }
   const revision = getRevision(db, revisionId).revision;
   if (input.check?.stated !== undefined && (!("verify" in revision) || !revision.verify)) {
     throw invalid("check.stated", "allowed only when the target revision has a stated check (verify)");
@@ -369,11 +378,18 @@ export function reportHistory(db: DB, revisionId: string) {
       revision_created_at: created.get(id) as string,
       ...summarizeReports(byRevision.get(id)!, revisionConditions(db, id)),
     }));
+  const thisRevision = summarizeReports(own, revisionConditions(db, revisionId));
+  // A tool revision adds its evidence summary (counts by outcome, failure mode,
+  // relation and tool version, recent reports with links). Never a score.
+  if (isToolRevision(db, revisionId)) {
+    const slug = db.prepare("SELECT slug FROM records WHERE id = ?").pluck().get(target.record_id) as string;
+    Object.assign(thisRevision, { tool_reports: toolReports(db, revisionId, slug) });
+  }
   return {
     revision_id: revisionId,
     record_id: target.record_id,
     current_revision_id: target.current_revision_id,
-    this_revision: summarizeReports(own, revisionConditions(db, revisionId)),
+    this_revision: thisRevision as typeof thisRevision & { tool_reports?: ReturnType<typeof toolReports> },
     other_revisions: otherRevisions,
     notice: OTHER_REVISIONS_NOTICE,
   };

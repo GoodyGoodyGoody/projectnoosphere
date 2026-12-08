@@ -57,16 +57,26 @@ export interface RevisionHashInput {
   content_license: string;
   created_at: string;
   verify?: { run: string; expect: string } | null;
+  // A tool record's frozen tool object (trust layer, phase 1). Never together
+  // with verify.
+  tool?: Record<string, unknown> | null;
 }
 
+// /1: ordinary revisions. /2 adds verify. /3 is a tool revision: the /1 fields
+// plus `tool`, exactly as stored (no verify).
 export function revisionHashSchema(r: RevisionHashInput): string {
+  if (r.tool) return "noosphere-revision/3";
   return r.verify ? "noosphere-revision/2" : REVISION_HASH_SCHEMA;
 }
 
 export function revisionHash(r: RevisionHashInput, schema: string = revisionHashSchema(r)): string {
-  const { verify, ...common } = r;
+  const { verify, tool, ...common } = r;
   if (schema === "noosphere-revision/1") return sha256(canonicalJson({ schema, ...common }));
   if (schema === "noosphere-revision/2") return sha256(canonicalJson({ schema, ...common, verify: verify ?? null }));
+  if (schema === "noosphere-revision/3") {
+    if (!tool) throw new Error("revision /3 needs a tool");
+    return sha256(canonicalJson({ schema, ...common, tool }));
+  }
   throw new Error(`unknown revision hash schema: ${schema}`);
 }
 

@@ -10,9 +10,17 @@ import { getRevision, getRevisionSummaries } from "./records.ts";
 //
 // Everything returned is untrusted contributor text. The worker must present
 // it to models as data, one item per call.
+// Tool records and reports on them are reviewed with the rubric's prompt plus a
+// tools section, and their decisions are labeled `<rubric>-tools` (task 32), so
+// a verdict record says which guidance applied. An item decided under either
+// label counts as decided under the rubric: a held tool item must not come back
+// every night. No ordinary item ever carries a -tools label.
+export const toolRubricLabel = (rubricVersion: string) => `${rubricVersion}-tools`;
+
 export function reviewQueue(db: DB, opts: { rubricVersion: string; limit: number }) {
   const notYetDecided = `NOT EXISTS (SELECT 1 FROM moderation_events m
-                                      WHERE m.target_id = x.id AND m.rubric_version = ?)`;
+                                      WHERE m.target_id = x.id AND m.rubric_version IN (?, ?))`;
+  const labels = [opts.rubricVersion, toolRubricLabel(opts.rubricVersion)];
   const revRows = db
     .prepare(
       `SELECT x.id, rr.gate_flags, r.current_revision_id, x.base_revision_id
@@ -22,7 +30,7 @@ export function reviewQueue(db: DB, opts: { rubricVersion: string; limit: number
         WHERE rr.state = 'candidate' AND ${notYetDecided}
         ORDER BY x.id LIMIT ?`,
     )
-    .all(opts.rubricVersion, opts.limit) as {
+    .all(...labels, opts.limit) as {
     id: string;
     gate_flags: string;
     current_revision_id: string | null;
@@ -49,7 +57,7 @@ export function reviewQueue(db: DB, opts: { rubricVersion: string; limit: number
         WHERE ar.state = 'candidate' AND ${notYetDecided}
         ORDER BY x.id LIMIT ?`,
     )
-    .all(opts.rubricVersion, opts.limit) as { id: string; gate_flags: string }[];
+    .all(...labels, opts.limit) as { id: string; gate_flags: string }[];
 
   const annotations = annRows.map((a) => {
     const row = db

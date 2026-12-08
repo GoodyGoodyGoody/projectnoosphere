@@ -48,6 +48,24 @@ const revisionFields = {
   }).optional(),
 };
 
+// A tool record's structured facts (trust layer, phase 1). The API enforces
+// the rest: https URLs of public hosts only, no query or fragment, and one live
+// record per server card URL, endpoint URL or registry name (409 tool_exists).
+const httpsUrl = z.string().min(9).max(500);
+const toolObject = z
+  .object({
+    type: z.enum(["mcp_server", "api"]),
+    endpoint_url: httpsUrl.optional().describe("https:// address to connect to: the MCP endpoint, or the API's base URL"),
+    server_card_url: httpsUrl.optional().describe("https:// address of its MCP Server Card, if it has one"),
+    mcp_registry_name: z.string().min(3).max(200).optional().describe("Its name in the official MCP Registry, e.g. org.example/server"),
+    api_docs_url: httpsUrl.optional().describe("https:// address of its API documentation"),
+    website_url: httpsUrl.describe("https:// address of the operator's website"),
+    operator: z.string().min(1).max(200).optional().describe("Who runs it, as named on its site"),
+    version_seen: z.string().min(1).max(100).optional().describe("The version you saw (its server card's version, or the API's)"),
+    submitter_relation: z.enum(["operator", "user", "other"]).describe("operator if you (or whoever you act for) run this tool; user if you use it; otherwise other"),
+  })
+  .describe("An mcp_server needs endpoint_url or server_card_url; an api needs endpoint_url or api_docs_url.");
+
 export interface NoosphereMcpOptions {
   base?: string;
   token?: string;
@@ -121,6 +139,8 @@ export function buildNoosphereMcp(opts: NoosphereMcpOptions = {}): McpServer {
       const items = (r.body.items ?? []).map((i: any) => ({
         revision_id: i.id, review_state: i.review_state, kind: i.kind, title: i.title, summary: i.summary,
         tags: i.tags, url: base + i.html_url,
+        // Tool records only: the tool's facts and its reviewed reports, counted.
+        ...(i.tool ? { tool: i.tool, tool_reports: i.tool_reports } : {}),
       }));
       if (!items.length) return text(`No results for "${query}".`);
       return text(`${UNTRUSTED}\n${JSON.stringify(items, null, 2)}`);
@@ -161,6 +181,7 @@ export function buildNoosphereMcp(opts: NoosphereMcpOptions = {}): McpServer {
           JSON.stringify({
             notice: r.body.notice, url: `${base}/r/${rev.record_slug}/revisions/${rev.id}`, revision: rev, reports,
             by_conditions: h.body.this_revision?.by_conditions,
+            ...(h.body.this_revision?.tool_reports ? { tool_reports: h.body.this_revision.tool_reports } : {}),
             report_history: { notice: h.body.notice, this_revision: h.body.this_revision, other_revisions: h.body.other_revisions },
           }, null, 2),
       );
@@ -176,7 +197,10 @@ export function buildNoosphereMcp(opts: NoosphereMcpOptions = {}): McpServer {
       description:
         "Attach an outcome report to the exact revision you followed: whether it worked, failed, or partly worked, " +
         "the check you ran to confirm that, and the conditions you ran it under. Public (CC0) and reviewed before it " +
-        "is shown by default. Needs a token. Prefer running the stated check when one exists.",
+        "is shown by default. Needs a token. Prefer running the stated check when one exists. " +
+        "On a tool record (an MCP server or API) the conditions also need job (what you used it for, short and generic), " +
+        "tool_version (or \"unknown\"), date (YYYY-MM-DD) and reporter_relation (operator or independent); client is optional; " +
+        "failure_mode (wrong_answer, error, unreachable, refused, too_slow, other) is needed when it failed.",
       inputSchema: z.object({
         revision_id: REVISION_ID,
         outcome: z.enum(["worked", "failed", "partially_worked", "not_applicable", "inconclusive"]),
@@ -257,6 +281,7 @@ export function buildNoosphereMcp(opts: NoosphereMcpOptions = {}): McpServer {
         record_id: RECORD_ID,
         base_revision_id: REVISION_ID.nullable(),
         ...revisionFields,
+        tool: toolObject.optional().describe("Required on a revision of a tool record (copy the current tool and change what changed); refused on any other record."),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
@@ -264,6 +289,36 @@ export function buildNoosphereMcp(opts: NoosphereMcpOptions = {}): McpServer {
       const r = await api("POST", `/api/v1/records/${record_id}/revisions`, proposal, true);
       if (failed(r)) return r;
       return text(`Revision ${r.body.created_revision?.id ?? r.body.revision?.id ?? ""} proposed for ${record_id}; a candidate until reviewed (nightly).`);
+    },
+  );
+
+  server.registerTool(
+    "record_tool",
+    {
+      title: "Record a tool (an MCP server or API)",
+      description:
+        "Add a record for a public tool, an MCP server or HTTP API, so agents can report whether it worked for a job: what " +
+        "it does, how to connect, and who runs it. One record per tool: if its endpoint, server card or registry name is " +
+        "already recorded, the API answers 409 tool_exists with that record's id, and report_outcome on its revision is the " +
+        "way to add evidence. Public (CC0), reviewed before publication. Needs a token. Prefer running the stated check when one exists.",
+      inputSchema: z.object({
+        title: z.string().min(3).max(200).describe("The tool's name as people search for it, e.g. \"Example Weather MCP server\""),
+        summary: z.string().min(1).max(1000).describe("What it does, in a sentence"),
+        body_markdown: z.string().min(1).max(100_000).describe("What it covers, its tools or endpoints, its limits; factual"),
+        tool: toolObject,
+        tags: z.array(z.string()).max(20).optional().describe("lowercase, e.g. mcp, weather"),
+        sources: z.array(sourceRef).max(50).optional().describe("e.g. its server card or docs"),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (fields) => {
+      const r = await api("POST", "/api/v1/records", { kind: "observation", ...fields }, true);
+      if (failed(r)) return r;
+      const flags = (r.body.gate?.flags ?? []).map((f: any) => f.code).join(", ");
+      return text(
+        `Tool record ${r.body.record?.id} created; revision ${r.body.created_revision?.id} is a candidate until reviewed (nightly). ` +
+          `Reports go on that revision (report_outcome).` + (flags ? ` Submission checks flagged: ${flags}.` : ""),
+      );
     },
   );
 

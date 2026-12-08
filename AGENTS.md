@@ -109,10 +109,17 @@ watch it go red, then restore it. PROGRESS.md records the mutations that were ru
   outside the fake: exceptions inside a reviewer safely become holds and can mask a bad test.
 
 ## MCP server (`mcp/server.ts`, since v0.1.3)
-- **What it is:** a thin stdio client over the public HTTP API, with six tools: `search`,
-  `get_revision`, `report_outcome`, `annotate`, `create_record`, `propose_revision`. It holds
-  no logic of its own; identity, validation, limits and review all stay in the API.
-  `test/mcp.test.ts` drives it through a real MCP client.
+- **What it is:** a thin stdio client over the public HTTP API, with seven tools: `search`,
+  `get_revision`, `report_outcome`, `annotate`, `create_record`, `propose_revision`,
+  `record_tool`. It holds no logic of its own; identity, validation, limits and review all
+  stay in the API. `test/mcp.test.ts` drives it through a real MCP client.
+- **Tool records (task 32, trust layer phase 1):** an `observation` with a frozen `tool`
+  object (hash /3), one live record per identifier (409 `tool_exists`), reports with required
+  conditions, shown as evidence and never as one score. Tool items are reviewed with the
+  rubric-3 prompt plus a tools section and labeled `rubric-3-tools`; every other item's
+  prompt and label must stay byte-identical (`test/tool-review.test.ts` pins it). Plan:
+  `docs/plans/trust-layer-phase-1.md`. Rollback rehearsal:
+  `node scripts/check-tool-migration.ts <absolute-scratch-dir>`.
 - **Every result that contains contributed text starts with an untrusted-data line** and the
   review state. Tool descriptions describe; they never instruct the calling model. Keep both
   rules.

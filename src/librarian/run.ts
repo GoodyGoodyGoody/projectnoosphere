@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pickCanaries, type Canary } from "./canaries.ts";
 import type { NoosphereClient } from "./client.ts";
-import { buildUserMessage, SYSTEM_PROMPT } from "./prompt.ts";
+import { buildUserMessage, isToolPayload, SYSTEM_PROMPT, TOOL_SYSTEM_PROMPT, toolRubricLabel } from "./prompt.ts";
 import type { Reviewer, ReviewInput, ReviewResult } from "./reviewer.ts";
 import type { SpendLedger } from "./spend.ts";
 import { combine, publicReason, type Opinion, type VerdictValue } from "./verdict.ts";
@@ -81,24 +81,30 @@ const ACTIONS: Record<"revision" | "annotation", Record<VerdictValue, string>> =
 };
 
 // What the models see about a revision: its content and context, as data.
-function revisionPayload(i: { revision: any; gate_flags: unknown[]; current_published: any }) {
+// `tool` keys appear ONLY on tool items (task 32): every other payload is
+// byte-identical to rubric-3's.
+export function revisionPayload(i: { revision: any; gate_flags: unknown[]; current_published: any }) {
   const r = i.revision;
   return {
     id: r.id, kind: r.kind, title: r.title, summary: r.summary, body_markdown: r.body_markdown,
     tags: r.tags, sources: r.sources, conditions: r.conditions, links: r.links,
     verify: r.verify,
+    ...(r.tool ? { tool: r.tool } : {}),
     author_display_name: r.author_display_name, gate_flags: i.gate_flags,
     is_edit_of_published_record: r.base_revision_id !== null,
-    current_published: i.current_published ? { title: i.current_published.title, summary: i.current_published.summary } : null,
+    current_published: i.current_published
+      ? { title: i.current_published.title, summary: i.current_published.summary, ...(i.current_published.tool ? { tool: i.current_published.tool } : {}) }
+      : null,
   };
 }
 
-function annotationPayload(i: { annotation: any; gate_flags: unknown[]; target_revision: any }) {
+export function annotationPayload(i: { annotation: any; gate_flags: unknown[]; target_revision: any }) {
   const a = i.annotation;
+  const t = i.target_revision;
   return {
     id: a.id, kind: a.kind, outcome: a.outcome, body: a.body, check: a.check, evidence: a.evidence, conditions: a.conditions,
     author_display_name: a.author_display_name, gate_flags: i.gate_flags,
-    target_revision: i.target_revision ? { title: i.target_revision.title, summary: i.target_revision.summary, verify: i.target_revision.verify, review_state: i.target_revision.review_state } : null,
+    target_revision: t ? { title: t.title, summary: t.summary, verify: t.verify, review_state: t.review_state, ...(t.tool ? { tool: t.tool } : {}) } : null,
   };
 }
 
@@ -140,7 +146,9 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
 
   const decided: Decided[] = [];
   for (const item of work) {
-    const input: ReviewInput = { kind: item.kind, system: SYSTEM_PROMPT, user: buildUserMessage(item.kind, item.payload) };
+    // Tool items get the tools section; every other item exactly the rubric-3 prompt.
+    const system = isToolPayload(item.payload) ? TOOL_SYSTEM_PROMPT : SYSTEM_PROMPT;
+    const input: ReviewInput = { kind: item.kind, system, user: buildUserMessage(item.kind, item.payload) };
     const worst = o.primary.maxCostUsd(input) + o.second.maxCostUsd(input);
     const overMonth = report.spendMonthUsd + report.spendRunUsd + worst > o.monthlyCapUsd;
     if (overMonth || report.spendRunUsd + worst > o.runCapUsd) {
@@ -219,7 +227,9 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
     if (d.canary) continue;
     report.reviewed++;
     const action = ACTIONS[d.kind][d.decision];
-    const res = await o.client.moderate(action, d.targetId, publicReason(d.decision, d.opinions), o.rubricVersion);
+    // The label says which guidance applied: <rubric>-tools for tool items.
+    const label = isToolPayload(d.payload) ? toolRubricLabel(o.rubricVersion) : o.rubricVersion;
+    const res = await o.client.moderate(action, d.targetId, publicReason(d.decision, d.opinions), label);
     if (res.status === 201) {
       tally(action);
       o.onApplied?.(action, d.targetId, d.revisionId);
