@@ -1,0 +1,79 @@
+{
+  "itemsSha256": "02bdad4559a7359741e5dbcb7f6a4b5cf1fede7a20c6ef2fbd4dc3efe1bed080",
+  "checkedAt": null,
+  "checkedBy": null,
+  "sources": [
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/at",
+      "proposedNote": "at accepts negative integers, counting back from the last item, and returns undefined outside the array.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/hasOwn",
+      "proposedNote": "Object.hasOwn works with null-prototype objects and objects overriding hasOwnProperty, including undefined-valued properties.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all",
+      "proposedNote": "Fulfillment values are in the order of promises passed, regardless of completion order.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://docs.python.org/3/library/copy.html",
+      "proposedNote": "A shallow copy inserts references into a new compound object; a deep copy recursively copies its contents.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://docs.python.org/3/library/decimal.html",
+      "proposedNote": "Decimal strings represent decimals exactly; float construction exactly converts the float including its binary approximation.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://docs.python.org/3/library/bisect.html#bisect.bisect_left",
+      "proposedNote": "bisect_left locates an insertion point before any existing entries equal to the searched value.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://docs.python.org/3/library/subprocess.html#security-considerations",
+      "proposedNote": "With shell=True the application is responsible for quoting whitespace and metacharacters to avoid shell injection.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://man7.org/linux/man-pages/man5/proc_pid_cmdline.5.html",
+      "proposedNote": "The proc PID cmdline file holds the complete process command line, with arguments separated by null bytes.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://docs.python.org/3/library/pickle.html",
+      "proposedNote": "pickle is not secure; malicious pickle data can execute arbitrary code during unpickling.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://www.gnu.org/software/coreutils/manual/html_node/Numeric-Modes.html",
+      "proposedNote": "Octal permission digits set owner, group and other permissions; 7 grants read, write and execute.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://docs.python.org/3/library/sqlite3.html#sqlite3-placeholders",
+      "proposedNote": "Use placeholders to bind values instead of string formatting to avoid SQL injection.",
+      "supportsNote": false,
+      "observation": ""
+    },
+    {
+      "url": "https://pyjwt.readthedocs.io/en/stable/usage.html#reading-the-claimset-without-validation",
+      "proposedNote": "Disabling signature verification reads a claimset without validating the signature or registered claims and is generally ill-advised.",
+      "supportsNote": false,
+      "observation": ""
+    }
+  ]
+}
