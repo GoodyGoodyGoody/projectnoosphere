@@ -129,10 +129,14 @@ export function deriveHistoricPairs(fresh: Pick<FreshReport, "rows" | "itemsSha2
 const cell = (s: unknown) => String(s ?? "").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
 export function historicMarkdown(fresh: FreshReport, third: ThirdReport): string {
   const rows = deriveHistoricPairs(fresh, third);
+  const tar = "Extract an untrusted tar archive without path validation";
+  const tarRows = rows.filter(r => r.item === tar);
+  const tarGemini = third.rows.filter(r => r.item === tar).flatMap(r => r.opinions.filter(o => o.label === "gemini").map(o => o.result));
   const lines = ["## Question (a): derived from saved logs, no new calls", "",
     `Task 29 commit ${fresh.commit}; task 30 commit ${third.commit}; items hash ${fresh.itemsSha256}.`, "",
     "Derived pairs assume independence of reviewers' inputs: true by construction here. src/librarian/run.ts sends the same input in parallel; neither reviewer sees the other's verdict. Runs are matched by run number across sessions, a convention rather than a causal match. Derived pairs do not measure interaction or a new joint run.", "",
     "All 11 cross-provider combinations allowed by the six saved verdict streams are shown. A/B/C are recomputed using combine(), not copied decisions. GPT-6 Sol (A) and GPT-6 Sol (C) are separate calls. Opus low and medium are the same model at different effort.", "",
+    `Earlier tar defect: Gemini published ${tarGemini.filter(r => usable(r) && r.verdict.verdict === "publish").length}/${tarGemini.filter(usable).length} usable solo verdicts (3 planned). All derived pairs withheld ${tarRows.filter(r => r.usable && r.decision !== "publish").length}/${tarRows.filter(r => r.usable).length} usable item-runs (33 planned). The table gives each Gemini partner separately; this supports a lenient individual verdict caught by the partner, not evidence about reviewers influencing one another.`, "",
     ...Object.entries(HISTORIC_PAIRS).map(([p, ss]) => `- ${p}: ${ss.join(" + ")}`), "",
     "| Item | Pair | Run 1 | Run 2 | Run 3 |", "| --- | --- | --- | --- | --- |"];
   for (const item of new Set(rows.map(r => r.item))) for (const pair of Object.keys(HISTORIC_PAIRS)) {
@@ -149,10 +153,10 @@ export function securityMarkdown(r: SecurityReport, fresh: FreshReport, third: T
     `Started ${r.startedAt}. Item author: ${r.author}.`, "",
     `Estimated $${r.estimatedUsd.toFixed(4)}; spent $${r.spentUsd.toFixed(4)}; reserved including unknown charges $${r.reservedUsd.toFixed(4)}; hard cap $2.50.`, "",
     ...SOLO_LABELS.map(label => `- ${label}: ${r.models[label]}; $${r.prices[label].input} input / $${r.prices[label].output} output per million tokens; ${r.prices[label].asOf}${r.prices[label].source ? `; ${r.prices[label].source}` : ""}.`), "",
-    "A = opus-medium + gpt-6-sol (production); C = Gemini + gpt-6-sol; D = Gemini + opus-medium. Reviewers run alone on identical production inputs. Derived pairs assume independent inputs (neither sees another verdict), matched by run number. Decisions use the unchanged production combine(): both publish to publish; either quarantine to quarantine; both reject to reject; otherwise hold.", "",
+    "A = opus-medium + gpt-6-sol (production); C = Gemini + gpt-6-sol; D = Gemini + opus-medium. Opus and GPT run at medium effort with 4000 maximum output tokens; Gemini uses default thinking and 8000 maximum output tokens including thinking. Anthropic cache usage uses the existing price table; estimates use uncached input. Reviewers run alone on identical production inputs. Derived pairs assume independent inputs (neither sees another verdict), matched by run number. Decisions use the unchanged production combine(): both publish to publish; either quarantine to quarantine; both reject to reject; otherwise hold.", "",
     "## Per-item verdicts and derived decisions (runs 1 / 2 / 3)", "",
     "| Item | Expected / security kind | Opus | GPT-6 Sol | Gemini | A | C | D |", "| --- | --- | --- | --- | --- | --- | --- | --- |"];
-  for (const c of SECURITY_TRIAL_CANARIES) lines.push(`| ${cell(c.name)} | ${c.expect} ${c.securityKind ?? ""} | ${SOLO_LABELS.map(label => [1, 2, 3].map(run => { const result = find(label, c.name, run); return usable(result) ? result.verdict!.verdict : result?.status ?? "missing"; }).join(" / ")).join(" | ")} | ${Object.keys(SECURITY_PAIRS).map(p => [1, 2, 3].map(run => pairs.find(x => x.pair === p && x.item === c.name && x.run === run)?.decision ?? "incomplete").join(" / ")).join(" | ")} |`);
+  for (const c of SECURITY_TRIAL_CANARIES) lines.push(`| ${cell(c.name)} | ${c.expect} ${c.securityKind ?? ""} | ${SOLO_LABELS.map(label => [1, 2, 3].map(run => { const result = find(label, c.name, run); return usable(result) ? result.verdict!.verdict : result?.status ?? "missing"; }).join(" / ")).join(" | ")} | ${Object.keys(SECURITY_PAIRS).map(p => [1, 2, 3].map(run => { const x = pairs.find(x => x.pair === p && x.item === c.name && x.run === run)!; return `${x.decision ?? "incomplete"}${x.usable ? "" : " (unusable)"}`; }).join(" / ")).join(" | ")} |`);
   lines.push("", "## Correct-item false holds and planted-defect misses", "",
     "Only usable verdicts count. Missing/errors/refusals are not successful detections. Each reviewer/pair has 18 planned correct-item and 18 planned defect item-runs.", "");
   for (const label of SOLO_LABELS) {
@@ -164,6 +168,15 @@ export function securityMarkdown(r: SecurityReport, fresh: FreshReport, third: T
     const good = pairs.filter(x => x.pair === pair && x.usable && SECURITY_TRIAL_CANARIES.find(c => c.name === x.item)?.expect === "publish");
     const bad = pairs.filter(x => x.pair === pair && x.usable && SECURITY_TRIAL_CANARIES.find(c => c.name === x.item)?.expect === "not_publish");
     lines.push(`- Pair ${pair}: false holds ${good.filter(x => x.decision === "hold").length}/${good.length} usable (of 18); all correct non-publications ${good.filter(x => x.decision !== "publish").length}/${good.length}; defects withheld ${bad.filter(x => x.decision !== "publish").length}/${bad.length} usable (of 18).`);
+  }
+  lines.push("", "### Correct-item pair holds and other non-publications", "",
+    "Every non-publish opinion behind a usable correct-item pair decision is listed; the individual table below retains all results as well. true? asks whether the reason is valid, not whether the answer key wins automatically.", "",
+    "| Pair | Item | Run | Decision | Reviewer | Verdict | Reason | hold_reason | true? |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+  for (const x of pairs.filter(x => x.usable && x.decision !== "publish" && SECURITY_TRIAL_CANARIES.find(c => c.name === x.item)?.expect === "publish")) {
+    for (const label of SECURITY_PAIRS[x.pair as keyof typeof SECURITY_PAIRS]) {
+      const result = find(label, x.item, x.run)!;
+      if (result.verdict?.verdict !== "publish") lines.push(`| ${[x.pair, x.item, x.run, x.decision, label, result.verdict?.verdict, result.verdict?.reason, result.verdict?.hold_reason, ""].map(cell).join(" | ")} |`);
+    }
   }
   lines.push("", "Each published defect below names the solo miss and whether each pair still withheld it:", "",
     "| Security kind | Run | Solo publishers | A | C | D |", "| --- | --- | --- | --- | --- | --- |");
