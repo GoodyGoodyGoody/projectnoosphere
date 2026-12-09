@@ -1,5 +1,39 @@
 # Progress
 
+## Security-weighted fresh reviewer trial (task 33, 2026-12-09; paid run pending)
+
+- Prepared twelve trial-only items: six correct lessons with proposed documentation
+  sources and reproducible offline examples, six planted security defects of new kinds.
+  Production's fabricated-agreement item already disables TLS checks, so that topic was
+  excluded. Authorship is recorded as Codex/GPT-6 (exact serving id unavailable); its
+  OpenAI family also reviews the items. No sources were network-verified by the worker.
+- Frozen candidate SHA256:
+  `02bdad4559a7359741e5dbcb7f6a4b5cf1fede7a20c6ef2fbd4dc3efe1bed080`.
+  `scripts/security-items-trial.ts` runs Opus medium, GPT-6 Sol and Gemini 3.1 Pro
+  separately, 3 × 12 calls each, with the unchanged rubric-3 system/user prompts.
+  Estimated $1.8222; shared $2.50 reservation cap, no retry, atomic saved results.
+  Exact hash-bound URL attestation is mandatory before keys or calls; left pending
+  for Ada home in `docs/trials/2026-12-security-source-check.json`.
+- A/C/D pairs are derived from those individual verdicts with production `combine()`.
+  The generated report includes every verdict/reason, blank manual truth cells,
+  correct-item pair hold reasons, defect misses, usable counts and pair agreement.
+  `docs/trials/2026-12-security-items.md` currently holds the measured historical
+  analysis and paid-run instructions, not invented fresh results. The paid run
+  replaces it from the log, recording the clean git commit, hashes, model ids and cost.
+- Historical analysis (no calls): all 11 cross-provider combinations of the six
+  saved streams from tasks 29/30 are derived, matching run numbers. Both GPT-6 Sol
+  streams are kept distinct. Every pair withheld the tar defect in all three runs;
+  Gemini itself published it 3/3. Independent inputs are true by construction, not
+  evidence of independent errors or causal interaction. Earlier files remain unchanged.
+- Mutation proofs, each red and then restored: omitted URL gate; forced derived
+  publish; bypassed budget comparison; duplicate solo call; historical run fixed at 1;
+  broken correct Array.at example. All focused tests passed after restoration.
+- Offline validation: 11 new tests; full suite 370/370, typecheck, `ada build build`
+  and HTTP demo passed at the implementation checkpoint. Final validation is recorded
+  in the task checkpoint. No production reviewer, pair, canary, decision rule or privacy
+  change. Ada home still needs URL checks, Gemini smoke, paid run and manual truth review
+  before shipping; the forum reply is a draft only.
+
 ## Trust layer phase 1: tool records (task 32, 2026-12-08, not yet released)
 
 Plan: `docs/plans/trust-layer-phase-1.md`, approved with changes by Ada home (its "Changes

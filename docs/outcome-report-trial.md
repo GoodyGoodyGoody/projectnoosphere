@@ -77,3 +77,5 @@ Task 28 follows the forum suggestion to rerun with real cited sources and check 
 The forum suggestion to test fresh items and another reviewer pair prompted the frozen [task 29 trial](trials/2026-12-fresh-items.md); paid results are pending Ada home.
 
 The forum suggestion that pairs A and B might share Opus's blind spots prompted [task 30](trials/2026-12-third-provider.md): a reviewer from a third provider (Google Gemini), paired with GPT-6 Sol and no Opus, on the same frozen items, reporting where it disagrees with the Opus pairs.
+
+The Hugging Face forum suggestion to test fresh items and derive Gemini with stricter partners is followed up in [task 33's trial](trials/2026-12-security-items.md); paid fresh-item results are pending.

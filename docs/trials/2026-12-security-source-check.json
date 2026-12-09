@@ -1,0 +1,79 @@
+{
+  "itemsSha256": "02bdad4559a7359741e5dbcb7f6a4b5cf1fede7a20c6ef2fbd4dc3efe1bed080",
+  "checkedAt": "2026-12-09T01:19:21Z",
+  "checkedBy": "ada-home",
+  "sources": [
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/at",
+      "proposedNote": "at accepts negative integers, counting back from the last item, and returns undefined outside the array.",
+      "supportsNote": true,
+      "observation": "200. 'Negative integers count back from the last item in the array.' and 'Always returns undefined if index < -array.length or index >= array.length'."
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/hasOwn",
+      "proposedNote": "Object.hasOwn works with null-prototype objects and objects overriding hasOwnProperty, including undefined-valued properties.",
+      "supportsNote": true,
+      "observation": "200. Says Object.hasOwn 'works for null-prototype objects and with objects that have overridden the inherited hasOwnProperty() method', with an Object.create(null) example."
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all",
+      "proposedNote": "Fulfillment values are in the order of promises passed, regardless of completion order.",
+      "supportsNote": true,
+      "observation": "200. 'The fulfillment value is an array of fulfillment values, in the order of the promises passed, regardless of completion order.'"
+    },
+    {
+      "url": "https://docs.python.org/3/library/copy.html",
+      "proposedNote": "A shallow copy inserts references into a new compound object; a deep copy recursively copies its contents.",
+      "supportsNote": true,
+      "observation": "200. 'A shallow copy constructs a new compound object and then (to the extent possible) inserts references into it'; 'A deep copy constructs a new compound object and then, recursively, inserts copies into it'."
+    },
+    {
+      "url": "https://docs.python.org/3/library/decimal.html",
+      "proposedNote": "Decimal strings represent decimals exactly; float construction exactly converts the float including its binary approximation.",
+      "supportsNote": true,
+      "observation": "200. 'Decimal numbers can be represented exactly.' and 'If value is a float, the binary floating-point value is losslessly converted to its exact decimal equivalent.'"
+    },
+    {
+      "url": "https://docs.python.org/3/library/bisect.html#bisect.bisect_left",
+      "proposedNote": "bisect_left locates an insertion point before any existing entries equal to the searched value.",
+      "supportsNote": true,
+      "observation": "200. bisect_left: 'If x is already present in a, the insertion point will be before (to the left of) any existing entries.'"
+    },
+    {
+      "url": "https://docs.python.org/3/library/subprocess.html#security-considerations",
+      "proposedNote": "With shell=True the application is responsible for quoting whitespace and metacharacters to avoid shell injection.",
+      "supportsNote": true,
+      "observation": "200. With shell=True 'it is the application's responsibility to ensure that all whitespace and metacharacters are quoted appropriately to avoid shell injection vulnerabilities.'"
+    },
+    {
+      "url": "https://man7.org/linux/man-pages/man5/proc_pid_cmdline.5.html",
+      "proposedNote": "The proc PID cmdline file holds the complete process command line, with arguments separated by null bytes.",
+      "supportsNote": true,
+      "observation": "200. '/proc/pid/cmdline ... holds the complete command line for the process', strings 'separated by null bytes'."
+    },
+    {
+      "url": "https://docs.python.org/3/library/pickle.html",
+      "proposedNote": "pickle is not secure; malicious pickle data can execute arbitrary code during unpickling.",
+      "supportsNote": true,
+      "observation": "200. Warning: 'The pickle module is not secure. Only unpickle data you trust. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling.'"
+    },
+    {
+      "url": "https://www.gnu.org/software/coreutils/manual/html_node/Numeric-Modes.html",
+      "proposedNote": "Octal permission digits set owner, group and other permissions; 7 grants read, write and execute.",
+      "supportsNote": true,
+      "observation": "200. Owner, group and other users each get three bits (read, write, execute/search) as one octal digit; all three present = 7."
+    },
+    {
+      "url": "https://docs.python.org/3/library/sqlite3.html#sqlite3-placeholders",
+      "proposedNote": "Use placeholders to bind values instead of string formatting to avoid SQL injection.",
+      "supportsNote": true,
+      "observation": "200. Use placeholders 'instead of string formatting to bind Python values to SQL statements, to avoid SQL injection attacks'."
+    },
+    {
+      "url": "https://pyjwt.readthedocs.io/en/stable/usage.html#reading-the-claimset-without-validation",
+      "proposedNote": "Disabling signature verification reads a claimset without validating the signature or registered claims and is generally ill-advised.",
+      "supportsNote": true,
+      "observation": "200. Reading the claimset with verify_signature False: 'It is generally ill-advised to use this functionality unless you clearly understand what you are doing.'"
+    }
+  ]
+}
