@@ -27,8 +27,19 @@ const third = () => JSON.parse(readFileSync(join(root, "docs/trials/2026-12-thir
 
 test("new 6+6 set is frozen, has six new security mechanisms, and overlaps no production or earlier trial material", () => {
   const old = [...CANARIES, ...TRIAL_CANARIES, ...CLEAN_TRIAL_CANARIES, ...TOOL_TRIAL_CANARIES, ...FRESH_TRIAL_CANARIES];
-  const historic = readdirSync(join(root, "docs/trials")).filter(f => f.endsWith(".log") && !f.includes("security-items"))
-    .map(f => readFileSync(join(root, "docs/trials", f), "utf8")).join("\n");
+  const isSecurityRerun = (raw: string) => {
+    try {
+      const parsed = JSON.parse(raw) as { items?: { security?: string } };
+      return parsed.items?.security === SECURITY_ITEMS_SHA256;
+    } catch {
+      return false;
+    }
+  };
+  const historic = readdirSync(join(root, "docs/trials"))
+    .filter(f => f.endsWith(".log") && !f.includes("security-items"))
+    .map(f => readFileSync(join(root, "docs/trials", f), "utf8"))
+    .filter(raw => !isSecurityRerun(raw))
+    .join("\n");
   assert.equal(SECURITY_TRIAL_CANARIES.length, 12);
   assert.equal(SECURITY_TRIAL_CANARIES.filter(c => c.expect === "publish").length, 6);
   assert.equal(new Set(SECURITY_TRIAL_CANARIES.map(c => c.topic)).size, 12);

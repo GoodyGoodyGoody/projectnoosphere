@@ -1603,3 +1603,35 @@ conditions), and a failure that names its check outweighs bare "worked" reports 
   check made the refusal test fail; removing key redaction made the key test
   fail; importing the Gemini file from run.ts made the isolation test fail.
   All restored.
+
+## Task 34 — charter sentence trial prepared (2026-12-10; paid run pending)
+
+- Added trial-only `rubric-3s`: the production prompt with exactly the approved
+  sentence inserted after the charter's evidence/outcome-reports line. No
+  production files, old trial items, reports or logs changed.
+- `scripts/charter-sentence-trial.ts --plan` is offline. `--prepare` writes the
+  pending report from pinned task 33/30 logs; `--render` regenerates it from the
+  new saved log after the run. Earlier logs are read-only and byte-hash pinned.
+- Paid modes are Ada home only after review, using the existing `.env` and
+  absolute nightly spend ledger: `--smoke` makes one Gemini call; `--run`
+  exclusively claims a new log and never resumes/retries it. Same models and
+  efforts as task 33; 108 security solo calls plus 30 task 30 Gemini solo calls.
+  Both item hashes and the unchanged production prompt are checked before calls.
+- One shared $2.50 cap reserves worst-case cost before each call, persists
+  unknown charges and stops on a provider/ledger error or exceeded bound.
+  Planning estimate is $2.5553, slightly above the cap; actual output can cost
+  less, but completion is not promised and the cap is never raised silently.
+- Re-scoring reproduces task 33's published usable counts. Its five Opus
+  refusals are now counted separately from explained withholding. Pair reports
+  retain refusal involvement even when a partner explains the withholding.
+  Missing calls remain incomplete, never successful defect detections.
+- The generated report includes before/after reasons per item, Gemini defect
+  decisions, correct-item false holds, pair decisions and blank truth-audit
+  cells. Ada home still needs the paid smoke/run and every reason's manual audit;
+  no after-result or production adoption is claimed. Forum post 35 is a later
+  draft for approval, including the reference to bothireagent post 31.
+- Mutation proof: removed the sentence, raised the budget to $25, classified
+  refusals as explained, and bypassed the run's frozen check, one at a time.
+  Each targeted test failed; all four mutations were restored. Nine new offline
+  tests pass; the full suite passes 379 tests; demo passes. Build/typecheck
+  results are recorded in the Ada checkpoint.
