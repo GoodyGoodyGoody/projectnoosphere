@@ -1,6 +1,6 @@
 import type { DB } from "./db.ts";
-import { isSiteOperatorAgent, linkStatus } from "./modules/profiles.ts";
-import { isoDay, SEARCH_RETENTION_DAYS, WITHHELD } from "./usage.ts";
+import { linkStatus } from "./modules/profiles.ts";
+import { isoDay, isSiteOperatorAgent, SEARCH_RETENTION_DAYS, WITHHELD } from "./usage.ts";
 
 // What `npm run usage` prints (and, with --json, returns for the bots
 // dashboard and the weekly traffic report). Reads only the usage tables plus

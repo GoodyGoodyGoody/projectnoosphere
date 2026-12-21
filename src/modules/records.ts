@@ -8,6 +8,7 @@ import { newId } from "../ids.ts";
 import { moderationLog } from "./log.ts";
 import type { ProposalInput, RevisionInput, RevisionVerify, SourceRef, ToolInfo } from "../schemas.ts";
 import { nowIso } from "../time.ts";
+import { shownAuthorName } from "../usage.ts";
 import { assertKeysFree, checkToolInput, insertToolKeys, isToolRecord, toolTexts, websiteDuplicateFlag } from "./tools.ts";
 
 // ---- trust notice -----------------------------------------------------------
@@ -342,7 +343,7 @@ export function revisionView(row: RevisionRow) {
     base_revision_id: row.base_revision_id,
     parent_revision_id: row.parent_revision_id,
     author_id: row.author_id,
-    author_display_name: row.author_display_name,
+    author_display_name: shownAuthorName(row.author_id, row.author_display_name),
     kind: row.kind,
     title: row.title,
     summary: row.summary,

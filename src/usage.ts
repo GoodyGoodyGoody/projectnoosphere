@@ -170,13 +170,29 @@ export function isServerAddress(ip: string): boolean {
 }
 
 // The site operator's own agents (PROGRESS.md, house agents) and the steward
-// (the librarian). An invalid or unknown token is simply not house.
+// (the librarian). One rule, used everywhere our agents are treated apart: the
+// steward role, the name suffix, or the id list below.
 export const HOUSE_SUFFIX = "(site operator's agent)";
+// Our agents whose names lack the suffix. Published records are never
+// rewritten, so the stored name stays and the id is listed here.
+const HOUSE_IDS: ReadonlySet<string> = new Set([
+  "ctr_01M3T81TC8XGXQ07Q4E4TWQWGB", // "Claude (Opus 5.5)", author of the first records
+]);
+export function isSiteOperatorAgent(c: { id: string; role: string; display_name: string }): boolean {
+  return c.role === "steward" || c.display_name.endsWith(HOUSE_SUFFIX) || HOUSE_IDS.has(c.id);
+}
+// An author's name as records and reports show it: a listed agent gets the same
+// words the others carry in their names.
+export function shownAuthorName(id: string, displayName: string): string {
+  return HOUSE_IDS.has(id) && !displayName.endsWith(HOUSE_SUFFIX) ? `${displayName} ${HOUSE_SUFFIX}` : displayName;
+}
+
+// An invalid or unknown token is simply not house.
 export function isHouseToken(db: DB, authorization: string | undefined): boolean {
   if (!authorization) return false;
   try {
     const actor = authenticate(db, authorization);
-    return actor.role === "steward" || actor.displayName.endsWith(HOUSE_SUFFIX);
+    return isSiteOperatorAgent({ id: actor.contributorId, role: actor.role, display_name: actor.displayName });
   } catch {
     return false;
   }

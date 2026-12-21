@@ -8,6 +8,7 @@ export { isBareSuccess } from "../check.ts";
 import { newId } from "../ids.ts";
 import { LIMITS, OUTCOMES_NEEDING_CHECK, type AnnotationInput, type OutcomeCheck, type SourceRef } from "../schemas.ts";
 import { nowIso } from "../time.ts";
+import { shownAuthorName } from "../usage.ts";
 import { groupByConditions } from "./conditions.ts";
 import { getRevision } from "./records.ts";
 import { checkToolReport, isToolRevision, toolReports } from "./tools.ts";
@@ -177,7 +178,7 @@ export function annotationView(row: AnnotationRow) {
     revision_id: row.revision_id,
     review_state: row.review_state,
     author_id: row.author_id,
-    author_display_name: row.author_display_name,
+    author_display_name: shownAuthorName(row.author_id, row.author_display_name),
     kind: row.kind,
     outcome: row.outcome,
     body: row.body,

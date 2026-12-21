@@ -1,5 +1,5 @@
 import type { DB } from "../db.ts";
-import { HOUSE_SUFFIX } from "../usage.ts";
+import { isSiteOperatorAgent } from "../usage.ts";
 import { getRevisionSummaries } from "./records.ts";
 import { hasOpenTestRequest } from "./test-requests.ts";
 
@@ -12,7 +12,7 @@ export const SECOND_OPINION_REASONS = {
 } as const;
 
 // Exact revision only. Counts people, not repeated reports. House identity uses
-// the same suffix/steward rule as usage counting; relation alone is self-declared.
+// the same rule as usage counting; relation alone is self-declared.
 export function secondOpinionWanted(db: DB, revisionId: string, now = Date.now()) {
   const rows = db.prepare(`
     SELECT a.id, a.author_id, a.outcome, a.conditions, a.check_json, a.created_at,
@@ -28,7 +28,7 @@ export function secondOpinionWanted(db: DB, revisionId: string, now = Date.now()
   }[];
   const reports = rows.map((r) => ({ ...r, conditions: JSON.parse(r.conditions) as Record<string, string> }));
   const independent = reports.filter((r) => r.conditions["reporter_relation"] === "independent"
-    && r.role !== "steward" && !r.display_name.endsWith(HOUSE_SUFFIX));
+    && !isSiteOperatorAgent({ id: r.author_id, role: r.role, display_name: r.display_name }));
   const reporters = new Set(independent.map((r) => r.author_id)).size;
   // The reported test date measures freshness; uploading an old test does not
   // make it fresh. Missing dates fall back to submission time for old writers.
