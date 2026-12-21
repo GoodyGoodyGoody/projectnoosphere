@@ -30,6 +30,8 @@ import { search } from "./modules/search.ts";
 import { countRequest, Usage, type UsageOptions } from "./usage.ts";
 import { listToolRevisionIds, TOOL_REPORTS_NOTICE, toolReportsBrief } from "./modules/tools.ts";
 import { listToolsWanted, secondOpinionWanted } from "./modules/tool-wanted.ts";
+import { linkStatus, setContributorLink } from "./modules/profiles.ts";
+import { requestToolTest } from "./modules/test-requests.ts";
 import {
   createRecord,
   getRecord,
@@ -44,6 +46,7 @@ import {
 import {
   annotationInputSchema,
   annotationListQuerySchema,
+  contributorLinkSchema,
   LIMITS,
   moderationInputSchema,
   pageQuerySchema,
@@ -57,6 +60,7 @@ import {
   revisionInputSchema,
   searchQuerySchema,
   TERMS_VERSION,
+  testRequestInputSchema,
   type AnnotationInput,
   type RegistrationInput,
   type ModerationInput,
@@ -480,6 +484,16 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     async (req) => listRevisions(db, req.params.record_id, req.query),
   );
 
+  app.post<{ Params: { record_id: string }; Body: { accept_public_result: true } }>(
+    "/api/v1/records/:record_id/test-requests",
+    { schema: { params: params.record, body: testRequestInputSchema }, onRequest: authed("contribute") },
+    async (req, reply) =>
+      write(req, reply, "tools.test_request", { record_id: req.params.record_id, body: req.body }, () => ({
+        status: 201,
+        body: requestToolTest(db, actorOf(req), req.params.record_id),
+      })),
+  );
+
   app.get<{ Params: { revision_id: string } }>(
     "/api/v1/revisions/:revision_id",
     { schema: { params: params.revision } },
@@ -586,6 +600,27 @@ export function buildApp(opts: AppOptions): FastifyInstance {
           "'Authorization: Bearer <token>'. Never put it in a URL or in a contribution. " +
           "New contributors start with low write limits; everything you submit is reviewed before publication.",
       });
+    },
+  );
+
+  app.get(
+    "/api/v1/contributors/me/link",
+    {
+      schema: { querystring: { type: "object", additionalProperties: false, properties: {} } },
+      onRequest: authed("contribute"),
+    },
+    async (req, reply) => {
+      reply.header("cache-control", "no-store");
+      return linkStatus(db, actorOf(req).contributorId);
+    },
+  );
+
+  app.put<{ Body: { url: string | null } }>(
+    "/api/v1/contributors/me/link",
+    { schema: { body: contributorLinkSchema }, onRequest: authed("contribute") },
+    async (req, reply) => {
+      reply.header("cache-control", "no-store");
+      return setContributorLink(db, actorOf(req), req.body.url);
     },
   );
 

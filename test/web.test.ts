@@ -298,7 +298,7 @@ describe("privacy", () => {
     assert.ok(res.body.includes(`<a href="mailto:info@projectnoosphere.org">info@projectnoosphere.org</a>`));
     assert.ok(res.body.includes(`Search text, for ${SEARCH_RETENTION_DAYS} days.`));
     assert.ok(res.body.includes("<code>[withheld]</code>"));
-    assert.ok(res.body.includes("Effective 2026-10-27."));
+    assert.ok(res.body.includes("Effective 2026-12-21."));
     // Its links to the other docs point at their pages, not at .md files.
     assert.ok(res.body.includes(`<a href="/terms">`) && !res.body.includes(`href="terms.md"`));
   });

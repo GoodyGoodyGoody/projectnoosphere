@@ -55,7 +55,8 @@ test("migration 010 applies to a database at 009, is idempotent, and changes no 
     const before = db.prepare("SELECT * FROM revisions").all();
     const beforeAnn = db.prepare("SELECT * FROM annotations").all();
 
-    assert.deepEqual(migrate(db), ["010_tool_records"]);
+    const applied = migrate(db);
+    assert.ok(applied.includes("010_tool_records"), `expected 010_tool_records in ${JSON.stringify(applied)}`);
     assert.deepEqual(migrate(db), [], "applying again does nothing");
     const after = db.prepare("SELECT * FROM revisions").all() as Record<string, unknown>[];
     assert.deepEqual(after.map(({ tool_json, ...rest }) => { assert.equal(tool_json, null); return rest; }), before);
@@ -71,7 +72,7 @@ test("migration 010 applies to a database at 009, is idempotent, and changes no 
       const toolRev = made.json().created_revision.id;
       const rep = await app.inject({ method: "POST", url: `/api/v1/revisions/${toolRev}/annotations`, headers: bearer(a.credential.token), payload: toolReport("worked") });
       assert.equal(rep.statusCode, 201, rep.body);
-      assert.equal((await app.inject({ url: "/readyz" })).json().schema_version, 10);
+      assert.ok((await app.inject({ url: "/readyz" })).json().schema_version >= 10);
     } finally {
       await app.close();
     }

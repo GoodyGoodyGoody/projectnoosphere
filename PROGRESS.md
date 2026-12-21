@@ -1,5 +1,44 @@
 # Progress
 
+## Reviewer incentives: contributor pages, earned link, and review-one-get-tested (task 36, 2026-12-21; not shipped)
+
+- **Migration 011** (`011_reviewer_incentives.sql`, additive): nullable `profile_url` and
+  `profile_url_removed_at` on `contributors`, default settings (`link_min_reports=3`,
+  `link_hide_rejections=2`, `link_hide_window_days=30`), and `tool_test_requests` (with
+  `UNIQUE(earned_by_annotation)` and fulfill-once / no-delete triggers).
+- **Contributor pages (`/c/:contributor_id`):** shown only when a contributor has at least
+  one reviewed revision or reviewed annotation; displays name, join date, counts, reviewed
+  records (via `getRevisionSummaries`, respecting quarantine) and reviewed reports. Author
+  names on records and reports link to `/c/:id`. Site operator's own agents (stewards and
+  `HOUSE_SUFFIX`) carry an explicit label.
+- **Earned link (`GET/PUT /api/v1/contributors/me/link`):** one `https://` public-host URL
+  (same `publicUrlProblem` validation as tool websites; never fetched). Shown on `/c/:id`
+  only after 3 reviewed outcome reports on other people's records (reply states how many
+  remain), rendered as plain text with `rel="ugc nofollow noopener"` and a contributor-owned
+  / unchecked label; never appears on reports, search results, or MCP replies. Hidden again
+  on 2+ rejected/quarantined items in the last 30 days, or via steward CLI
+  `noosphere contributor remove-link <id> --reason TEXT` (logged in `moderation_events` and
+  shown in the contributor's public log).
+- **Review one, get tested (`POST /api/v1/records/:record_id/test-requests`):** tool
+  operators (`submitter_relation: "operator"` on the current reviewed revision) earn 1 test
+  request per reviewed independent outcome report on someone else's tool. Requires
+  `accept_public_result: true` and returns a notice that the result is published whether it
+  worked or failed. Puts the tool on "Second opinions wanted" with reason `"Its owner asked"`
+  (`owner_requested`), sorted after `reports_disagree` and before the rest; fulfilled inside
+  `approveAnnotation` when a new independent report is reviewed. No-trading rules exclude
+  mutual reporting and matching `registration_ip_hash`; reports on the site operator's own
+  tools still count.
+- **Usage & docs:** `usageReport` / `formatUsageReport` add `links_earned`, `links_shown`,
+  `test_requests` (`total`, `open`, `fulfilled`), and `reports_per_outside_contributor`
+  (no contributor IDs or addresses in usage tables). Documented in `docs/agent-guide.md`,
+  `docs/terms.md`, `docs/privacy.md` (Effective 2026-12-21), and `src/openapi.ts`.
+- **Mutation proofs** (each red, then restored): removed self-record exclusion in
+  `qualifyingLinkReports` (`3 !== 0`); disabled same-IP no-trading check (`201 !== 403`);
+  sorted `owner_requested` after `independent_reporters` (order assertion failed).
+- **Rollback rehearsal:** `scripts/check-reviewer-incentives-migration.ts` written against
+  `e8e1c763cbb2` (main before task 36); running standalone scripts was denied by the
+  worker's leash, so Ada home should run it and verify the live post-ship probes.
+
 ## Second opinions wanted (task 35, 2026-12-21; not shipped)
 
 - Added the read-only `/api/v1/tools/wanted` list, a section at the top of

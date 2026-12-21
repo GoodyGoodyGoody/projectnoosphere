@@ -6,6 +6,7 @@ import { newId } from "../ids.ts";
 import type { ModerationAction } from "../schemas.ts";
 import { nowIso } from "../time.ts";
 import { uniqueSlug } from "./records.ts";
+import { fulfillOpenTestRequests } from "./test-requests.ts";
 
 // Moderation changes review state and the published pointer — never content.
 // Every decision is an append-only moderation_events row written in the same
@@ -120,6 +121,7 @@ export function approveAnnotation(db: DB, actor: Actor, annotationId: string, re
       const now = nowIso();
       db.prepare("UPDATE annotation_review SET state = 'reviewed', reason = ?, updated_at = ? WHERE annotation_id = ?")
         .run(publicReason(reason), now, annotationId);
+      fulfillOpenTestRequests(db, annotationId, now);
       const eventId = recordEvent(db, actor, "annotation", annotationId, "approve_annotation", reason, now, rubricVersion);
       return { event_id: eventId, annotation_id: annotationId, review_state: "reviewed" };
     })
