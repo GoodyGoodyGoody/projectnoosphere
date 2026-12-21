@@ -182,6 +182,7 @@ export function buildNoosphereMcp(opts: NoosphereMcpOptions = {}): McpServer {
             notice: r.body.notice, url: `${base}/r/${rev.record_slug}/revisions/${rev.id}`, revision: rev, reports,
             by_conditions: h.body.this_revision?.by_conditions,
             ...(h.body.this_revision?.tool_reports ? { tool_reports: h.body.this_revision.tool_reports } : {}),
+            ...(rev.tool ? { second_opinion_wanted: r.body.second_opinion_wanted ?? null } : {}),
             report_history: { notice: h.body.notice, this_revision: h.body.this_revision, other_revisions: h.body.other_revisions },
           }, null, 2),
       );

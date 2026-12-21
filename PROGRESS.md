@@ -1,5 +1,27 @@
 # Progress
 
+## Second opinions wanted (task 35, 2026-12-21; not shipped)
+
+- Added the read-only `/api/v1/tools/wanted` list, a section at the top of
+  `/tools`, and `second_opinion_wanted` in exact tool revision JSON and MCP
+  `get_revision` on both hosted endpoints. No new MCP tool or migration.
+- Counts distinct independent contributors' reviewed reports on the exact revision;
+  operator reports, stewards and names with the existing house-agent suffix are
+  excluded. Differing independent outcomes lead the list, then fewest reporters,
+  then oldest test date. Freshness uses the report's test date, with submission
+  time as a fallback for old reports without one. A reviewed example job/check
+  can come from an operator or house agent and is labeled as contributed data.
+- OpenAPI and the agent guide document the route, field, reasons and invitation.
+  No payment, sign-up, user data or unnecessary tool use is requested. Review
+  publication rules are unchanged.
+- Mutation proof: removed the house-name exclusion; the new test failed with
+  one independent reporter instead of zero. Restored the exclusion and passed
+  `ada build check` (typecheck, full tests and real HTTP demo). The first full
+  run caught score-like wording in the new page; replaced it with outcome/check
+  wording and the original detector passes unchanged.
+- Ada home still needs review, authorized release and the live acceptance probes:
+  three seeded tools on the wanted list, plus the new field through `/mcp/read`.
+
 ## Security-weighted fresh reviewer trial (task 33, 2026-12-09; paid run pending)
 
 - Prepared twelve trial-only items: six correct lessons with proposed documentation
