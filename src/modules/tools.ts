@@ -11,6 +11,7 @@ import {
   type RevisionInput,
   type ToolInfo,
 } from "../schemas.ts";
+import { shownAuthorName } from "../usage.ts";
 
 // Tool records (trust layer, phase 1; docs/plans/trust-layer-phase-1.md).
 //
@@ -320,7 +321,7 @@ export function toolReports(db: DB, revisionId: string, slug: string) {
         reporter_relation: relation,
         check: r.check_json ? JSON.parse(r.check_json) as { ran: string; observed: string } : null,
         author_id: r.author_id,
-        author_display_name: r.author_display_name,
+        author_display_name: shownAuthorName(r.author_id, r.author_display_name),
         created_at: r.created_at,
         html_url: `/r/${slug}/revisions/${r.revision_id}#${r.id}`,
         api_url: `/api/v1/revisions/${r.revision_id}/annotations`,

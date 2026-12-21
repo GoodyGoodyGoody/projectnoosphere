@@ -4,7 +4,7 @@ import { ApiError, conflict, invalid, notFound } from "../errors.ts";
 import { newId } from "../ids.ts";
 import type { ToolInfo } from "../schemas.ts";
 import { nowIso } from "../time.ts";
-import { isSiteOperatorAgent } from "./profiles.ts";
+import { isSiteOperatorAgent } from "../usage.ts";
 
 // Review one, get tested (task 36).
 //
@@ -107,7 +107,7 @@ export function eligibleToolReportsForRequest(
       registration_ip_hash: c.other_ip_hash,
     };
 
-    const siteOperatorAgent = isSiteOperatorAgent(owner);
+    const siteOperatorAgent = isSiteOperatorAgent({ ...owner, id: owner.author_id });
 
     // Somebody else's tool that a site operator agent only recorded: the recorder
     // does not own it, so there is nobody to trade with.
@@ -221,13 +221,13 @@ export function requestToolTest(db: DB, actor: Actor, recordId: string) {
 export function fulfillOpenTestRequests(db: DB, annotationId: string, now: string): void {
   const row = db
     .prepare(
-      `SELECT a.revision_id, a.author_id, a.kind, a.conditions, p.role, p.display_name
+      `SELECT a.revision_id, a.author_id, a.kind, a.conditions, p.id, p.role, p.display_name
          FROM annotations a
          JOIN contributors p ON p.id = a.author_id
         WHERE a.id = ?`,
     )
     .get(annotationId) as
-    | { revision_id: string; author_id: string; kind: string; conditions: string; role: string; display_name: string }
+    | { revision_id: string; author_id: string; kind: string; conditions: string; id: string; role: string; display_name: string }
     | undefined;
   if (!row || row.kind !== "outcome_report") return;
   if (isSiteOperatorAgent(row)) return;

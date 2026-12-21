@@ -4,7 +4,7 @@ import { ApiError, invalid, notFound } from "../errors.ts";
 import { findSecret, refuseSecrets } from "../gate.ts";
 import { newId } from "../ids.ts";
 import { nowIso } from "../time.ts";
-import { HOUSE_SUFFIX } from "../usage.ts";
+import { isSiteOperatorAgent } from "../usage.ts";
 import { moderationLog } from "./log.ts";
 import { getRevisionSummaries } from "./records.ts";
 import { publicUrlProblem } from "./tools.ts";
@@ -45,10 +45,6 @@ export function linkSettings(db: DB): LinkSettings {
     hideRejections: readIntSetting(db, "link_hide_rejections", DEFAULT_LINK_SETTINGS.hideRejections),
     hideWindowDays: readIntSetting(db, "link_hide_window_days", DEFAULT_LINK_SETTINGS.hideWindowDays),
   };
-}
-
-export function isSiteOperatorAgent(c: { role: string; display_name: string }): boolean {
-  return c.role === "steward" || c.display_name.endsWith(HOUSE_SUFFIX);
 }
 
 // Reviewed outcome reports authored by this contributor on someone else's
