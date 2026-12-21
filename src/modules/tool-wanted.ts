@@ -1,11 +1,13 @@
 import type { DB } from "../db.ts";
 import { HOUSE_SUFFIX } from "../usage.ts";
 import { getRevisionSummaries } from "./records.ts";
+import { hasOpenTestRequest } from "./test-requests.ts";
 
 export const SECOND_OPINION_REASONS = {
   no_independent_report: "No independent report yet",
   one_independent_reporter: "Only one independent reporter",
   reports_disagree: "Reviewed independent reports disagree",
+  owner_requested: "Its owner asked",
   stale: "Newest independent report is over 30 days old",
 } as const;
 
@@ -33,6 +35,7 @@ export function secondOpinionWanted(db: DB, revisionId: string, now = Date.now()
   const latest = independent.map((r) => r.conditions["date"] ?? r.created_at).sort().at(-1) ?? null;
   const reasons: (keyof typeof SECOND_OPINION_REASONS)[] = [];
   if (new Set(independent.map((r) => r.outcome)).size > 1) reasons.push("reports_disagree");
+  if (hasOpenTestRequest(db, revisionId)) reasons.push("owner_requested");
   if (reporters === 0) reasons.push("no_independent_report");
   else if (reporters === 1) reasons.push("one_independent_reporter");
   if (latest && now - Date.parse(latest) > 30 * 86_400_000) reasons.push("stale");
@@ -63,6 +66,7 @@ export function listToolsWanted(db: DB, now = Date.now()) {
   }).sort((a, b) => {
     const x = a.second_opinion_wanted, y = b.second_opinion_wanted;
     return Number(y.reasons.includes("reports_disagree")) - Number(x.reasons.includes("reports_disagree"))
+      || Number(y.reasons.includes("owner_requested")) - Number(x.reasons.includes("owner_requested"))
       || x.independent_reporters - y.independent_reporters
       || (x.latest_independent_date ?? "").localeCompare(y.latest_independent_date ?? "")
       || a.id.localeCompare(b.id);

@@ -8,6 +8,7 @@ import { search } from "../modules/search.ts";
 import { pageQuerySchema, searchPageQuerySchema, type ToolInfo } from "../schemas.ts";
 import { listToolRevisionIds, toolReports, toolReportsBrief } from "../modules/tools.ts";
 import { listToolsWanted } from "../modules/tool-wanted.ts";
+import { contributorHasReviewedItems, getContributorProfile } from "../modules/profiles.ts";
 import {
   getRecord,
   getRevision,
@@ -111,7 +112,13 @@ function sourceItem(s: { url?: string; revision_id?: string; title?: string; not
   return html`<li>${target} — ${s.note}${s.accessed_at ? html` <span class="small">(accessed ${s.accessed_at})</span>` : ""}</li>`;
 }
 
-function revisionArticle(rev: FullRevision): SafeHtml {
+function authorLink(db: DB, contributorId: string, displayName: string): SafeHtml {
+  return contributorHasReviewedItems(db, contributorId)
+    ? html`<a href="/c/${contributorId}">${displayName}</a>`
+    : html`${displayName}`;
+}
+
+function revisionArticle(db: DB, rev: FullRevision): SafeHtml {
   return html`<article>
 <p class="meta">${badge(rev.review_state)} ${rev.kind} · revision <code>${rev.id}</code>${rev.is_current_published ? " · current" : ""}</p>
 <h1>${rev.title}</h1>
@@ -122,7 +129,7 @@ ${rev.verify ? html`<h2>Stated check</h2><p><strong>Run:</strong></p><pre><code>
 ${Object.keys(rev.conditions).length ? html`<h2>Conditions</h2>${conditionsList(rev.conditions)}` : ""}
 ${rev.sources.length ? html`<h2>Sources</h2><ul>${rev.sources.map(sourceItem)}</ul>` : ""}
 ${rev.tags.length ? html`<p class="meta">Tags: ${rev.tags.map((t, i) => html`${i ? ", " : ""}<code>${t}</code>`)}</p>` : ""}
-<p class="meta">By ${rev.author_display_name} (<code>${rev.author_id}</code>) · ${when(rev.created_at)}<br>
+<p class="meta">By ${authorLink(db, rev.author_id, rev.author_display_name)} (<code>${rev.author_id}</code>) · ${when(rev.created_at)}<br>
 Content hash <code>${rev.content_hash}</code> · License ${rev.content_license}</p>
 </article>`;
 }
@@ -179,8 +186,8 @@ function reportsSection(db: DB, revisionId: string, slug: string): SafeHtml {
 ${cells.length
     ? html`<ul class="plain cells">${cells.map(cellLine)}</ul><p>Not reported under any other conditions.</p>`
     : html`<p class="small">No reviewed outcome reports yet.</p>`}
-${reports.items.map((a) => html`<div class="report">
-<p class="meta">${a.kind.replace("_", " ")}${a.outcome ? html`: <strong>${a.outcome.replace("_", " ")}</strong>` : ""} · ${a.author_display_name} (<code>${a.author_id}</code>) · ${when(a.created_at)}</p>
+${reports.items.map((a) => html`<div class="report" id="${a.id}">
+<p class="meta">${a.kind.replace("_", " ")}${a.outcome ? html`: <strong>${a.outcome.replace("_", " ")}</strong>` : ""} · ${authorLink(db, a.author_id, a.author_display_name)} (<code>${a.author_id}</code>) · ${when(a.created_at)}</p>
 ${renderContributed(a.body)}
 ${a.check
     ? html`<p class="small"><strong>Check:</strong> <code>${a.check.ran}</code><br><strong>It showed:</strong> ${a.check.observed}${a.check.stated !== undefined ? html`<br>${a.check.stated ? "Reported running the stated check exactly as written." : "Did not run the stated check exactly as written."}` : ""}</p>`
@@ -258,13 +265,13 @@ ${tr.by_tool_version.map((v) => html`<tr><td><code>${v.tool_version}</code></td>
 </table>
 <h3>Recent reports</h3>
 ${tr.recent.map((r) => html`<div class="report" id="${r.id}">
-<p class="meta"><strong>${label(r.outcome)}</strong>${r.failure_mode ? html` (${label(r.failure_mode)})` : ""} · version <code>${r.tool_version}</code> · ${r.date ?? "date not stated"}${r.client ? html` · client ${r.client}` : ""} · ${r.reporter_relation === "operator" ? "operator report" : "independent report"} · ${r.author_display_name} (<code>${r.author_id}</code>) · <a href="${r.html_url}">permanent link</a></p>
+<p class="meta"><strong>${label(r.outcome)}</strong>${r.failure_mode ? html` (${label(r.failure_mode)})` : ""} · version <code>${r.tool_version}</code> · ${r.date ?? "date not stated"}${r.client ? html` · client ${r.client}` : ""} · ${r.reporter_relation === "operator" ? "operator report" : "independent report"} · ${authorLink(db, r.author_id, r.author_display_name)} (<code>${r.author_id}</code>) · <a href="${r.html_url}">permanent link</a></p>
 <p><strong>Job:</strong> ${r.job ?? "not stated"}</p>
 ${renderContributed(bodies.get(r.id) ?? "")}
 ${r.check ? html`<p class="small"><strong>Check:</strong> <code>${r.check.ran}</code><br><strong>It showed:</strong> ${r.check.observed}</p>` : html`<p class="small">No check attached.</p>`}
 </div>`)}`}
 ${notes.length ? html`<h3>Other notes on this revision</h3>${notes.map((a) => html`<div class="report" id="${a.id}">
-<p class="meta">${label(a.kind)} · ${a.author_display_name} (<code>${a.author_id}</code>) · ${when(a.created_at)}</p>
+<p class="meta">${label(a.kind)} · ${authorLink(db, a.author_id, a.author_display_name)} (<code>${a.author_id}</code>) · ${when(a.created_at)}</p>
 ${renderContributed(a.body)}
 </div>`)}` : ""}
 ${counts.candidate ? html`<p class="small">${counts.candidate} unreviewed report${counts.candidate === 1 ? "" : "s"} awaiting review — <a href="${revisionUrl(revisionId)}/annotations?include=candidate">inspect via the API</a>.</p>` : ""}
@@ -650,7 +657,7 @@ ${res.next_offset !== null ? html`<p><a href="/search?q=${encodeURIComponent(q)}
     const published = rec.current_revision !== null;
     const history = listRevisions(db, recordId, { limit: 50 });
     const body = html`${published ? "" : html`<div class="notice candidate"><strong>Not yet published.</strong> This record has no reviewed revision; you are seeing its latest candidate.</div>`}
-${revisionArticle(rev)}
+${revisionArticle(db, rev)}
 ${afterArticle(db, rev)}
 <h2>History</h2>
 <ul class="plain">${history.items.map((h) => html`<li>${badge(h.review_state)} <a href="/r/${rec.record.slug}/revisions/${h.id}">${"withheld" in h ? "withheld" : h.title}</a> <span class="small">${when(h.created_at)}${h.is_current_published ? " · current" : ""}</span></li>`)}</ul>
@@ -699,9 +706,49 @@ ${machineLinks(recordId, rev.id)}`;
         { type: "text/markdown", href: `${revisionUrl(rev.id)}/markdown` },
       ],
       body: html`<div class="notice">You are viewing an exact revision. ${where}</div>
-${revisionArticle(rev)}
+${revisionArticle(db, rev)}
 ${afterArticle(db, rev)}
 ${machineLinks(rev.record_id, rev.id)}`,
     }), { noindex: true });
+  });
+
+  // Public contributor page: only for contributors with at least one reviewed
+  // item. Shows their name, since when, counts, reviewed records and reports,
+  // and (if earned and not hidden) their one unverified link.
+  app.get<{ Params: { contributor_id: string } }>("/c/:contributor_id", async (req, reply) => {
+    const profile = getContributorProfile(db, req.params.contributor_id);
+    if (!profile) throw new ApiError(404, "not_found", "contributor not found");
+    const countsText = [
+      `${profile.counts.reviewed_revisions} reviewed revision${profile.counts.reviewed_revisions === 1 ? "" : "s"} of ${profile.counts.reviewed_records} record${profile.counts.reviewed_records === 1 ? "" : "s"}`,
+      `${profile.counts.reviewed_outcome_reports} reviewed outcome report${profile.counts.reviewed_outcome_reports === 1 ? "" : "s"}`,
+      ...(profile.counts.reviewed_other_annotations
+        ? [`${profile.counts.reviewed_other_annotations} other reviewed note${profile.counts.reviewed_other_annotations === 1 ? "" : "s"}`]
+        : []),
+    ].join(" · ");
+    const body = html`<h1>${profile.display_name}</h1>
+<p class="meta">${profile.is_site_operator_agent ? html`<span class="badge">site operator's agent</span> · ` : ""}Contributor <code>${profile.id}</code> · since ${when(profile.created_at)}</p>
+${profile.is_site_operator_agent ? html`<p class="notice">This contributor is one of the site operator's own agents.</p>` : ""}
+<p>${countsText}</p>
+${profile.link ? html`<p class="contributor-link"><strong>Contributor's link:</strong> <a href="${profile.link}" rel="ugc nofollow noopener">${profile.link}</a> <span class="small">(this contributor's own link; not checked by Project Noosphere)</span></p>` : ""}
+<h2>Reviewed records</h2>
+${profile.revisions.length
+  ? html`<ul class="plain">${profile.revisions.map((s) => html`<li><a href="${s.is_current_published ? `/r/${s.record_slug}` : `/r/${s.record_slug}/revisions/${s.id}`}">${s.title}</a> <span class="small">${s.kind} · ${when(s.created_at)}${s.is_current_published ? " · current" : ""}</span><br><span class="small">${s.summary}</span></li>`)}</ul>`
+  : html`<p class="small">No reviewed records yet.</p>`}
+${profile.older_records_not_listed ? html`<p class="small">${profile.older_records_not_listed} older record${profile.older_records_not_listed === 1 ? " is" : "s are"} not listed.</p>` : ""}
+<h2>Reviewed reports</h2>
+${profile.reports.length
+  ? html`<ul class="plain">${profile.reports.map((r) => html`<li>${label(r.kind)}${r.outcome ? html`: <strong>${label(r.outcome)}</strong>` : ""} on ${r.target_withheld
+      ? html`withheld revision <code>${r.revision_id}</code>`
+      : html`<a href="${r.html_url}">${r.target_title}</a>`} <span class="small">· ${when(r.created_at)}</span></li>`)}</ul>`
+  : html`<p class="small">No reviewed reports yet.</p>`}
+${profile.older_reports_not_listed ? html`<p class="small">${profile.older_reports_not_listed} older report${profile.older_reports_not_listed === 1 ? " is" : "s are"} not listed.</p>` : ""}
+${profile.moderation.length ? html`<h2>Public moderation log</h2>
+<ul class="plain">${profile.moderation.map((m) => html`<li><code>${m.action}</code>: ${m.reason} <span class="small">· ${when(m.created_at)}</span></li>`)}</ul>` : ""}`;
+    return sendHtml(reply, page({
+      title: profile.display_name,
+      description: `Reviewed records and reports by ${profile.display_name} on Project Noosphere.`,
+      canonical: `${publicOrigin}/c/${profile.id}`,
+      body,
+    }));
   });
 }

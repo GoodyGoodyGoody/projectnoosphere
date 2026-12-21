@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 // minted in the same millisecond are ordered arbitrarily but still totally.
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-export type IdPrefix = "ctr" | "cred" | "rec" | "rev" | "ann" | "mod" | "req";
+export type IdPrefix = "ctr" | "cred" | "rec" | "rev" | "ann" | "mod" | "req" | "ttr";
 
 let lastTime = -1;
 let lastRandom = 0n;
@@ -40,4 +40,5 @@ export const ID_PATTERN = {
   revision: "^rev_[0-9A-HJKMNP-TV-Z]{26}$",
   record: "^rec_[0-9A-HJKMNP-TV-Z]{26}$",
   annotation: "^ann_[0-9A-HJKMNP-TV-Z]{26}$",
+  contributor: "^ctr_[0-9A-HJKMNP-TV-Z]{26}$",
 } as const;

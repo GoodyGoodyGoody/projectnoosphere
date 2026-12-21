@@ -1,12 +1,23 @@
 import type { DB } from "./db.ts";
+import { isSiteOperatorAgent, linkStatus } from "./modules/profiles.ts";
 import { isoDay, SEARCH_RETENTION_DAYS, WITHHELD } from "./usage.ts";
 
 // What `npm run usage` prints (and, with --json, returns for the bots
-// dashboard and the weekly traffic report). Reads only the usage tables.
+// dashboard and the weekly traffic report). Reads only the usage tables plus
+// aggregate reviewer counts (never contributor ids, addresses or user agents).
 // "Outside" is everyone but probes and the site's own agents: channels mcp + web.
 
 const DAY_MS = 86_400_000;
 type Cls = "outside" | "house" | "probe";
+
+export interface ReviewerUsage {
+  links_earned: number;
+  links_shown: number;
+  test_requests: { total: number; open: number; fulfilled: number };
+  outside_contributors_with_reports: number;
+  outside_reviewed_reports: number;
+  reports_per_outside_contributor: number | null;
+}
 
 export interface UsageReport {
   days: string[];
@@ -24,9 +35,68 @@ export interface UsageReport {
     // Outside callers that only read pages, never used a tool (not "users").
     page_only: number;
   };
+  reviewers: ReviewerUsage;
 }
 
 const classOf = (channel: string): Cls => (channel === "house" ? "house" : channel === "probe" ? "probe" : "outside");
+
+function reviewerUsage(db: DB, now: number): ReviewerUsage {
+  const hasProfileCols = Boolean(
+    db.prepare("SELECT 1 FROM pragma_table_info('contributors') WHERE name = 'profile_url'").get(),
+  );
+  const hasRequestsTable = Boolean(
+    db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tool_test_requests'").get(),
+  );
+
+  let linksEarned = 0;
+  let linksShown = 0;
+  if (hasProfileCols) {
+    const ids = db.prepare("SELECT id FROM contributors").pluck().all() as string[];
+    for (const id of ids) {
+      const s = linkStatus(db, id, now);
+      if (s.earned) linksEarned++;
+      if (s.shown) linksShown++;
+    }
+  }
+
+  let testRequests = { total: 0, open: 0, fulfilled: 0 };
+  if (hasRequestsTable) {
+    const row = db
+      .prepare(
+        `SELECT count(*) AS total,
+                sum(CASE WHEN fulfilled_at IS NULL THEN 1 ELSE 0 END) AS open,
+                sum(CASE WHEN fulfilled_at IS NOT NULL THEN 1 ELSE 0 END) AS fulfilled
+           FROM tool_test_requests`,
+      )
+      .get() as { total: number; open: number | null; fulfilled: number | null };
+    testRequests = { total: row.total, open: row.open ?? 0, fulfilled: row.fulfilled ?? 0 };
+  }
+
+  const reportRows = db
+    .prepare(
+      `SELECT p.id, p.role, p.display_name, count(*) AS reports
+         FROM annotations a
+         JOIN annotation_review ar ON ar.annotation_id = a.id AND ar.state = 'reviewed'
+         JOIN contributors p ON p.id = a.author_id
+        WHERE a.kind = 'outcome_report'
+        GROUP BY p.id`,
+    )
+    .all() as { id: string; role: string; display_name: string; reports: number }[];
+  const outside = reportRows.filter((r) => !isSiteOperatorAgent(r));
+  const outsideContributors = outside.length;
+  const outsideReports = outside.reduce((sum, r) => sum + r.reports, 0);
+
+  return {
+    links_earned: linksEarned,
+    links_shown: linksShown,
+    test_requests: testRequests,
+    outside_contributors_with_reports: outsideContributors,
+    outside_reviewed_reports: outsideReports,
+    reports_per_outside_contributor: outsideContributors
+      ? Math.round((outsideReports / outsideContributors) * 100) / 100
+      : null,
+  };
+}
 
 export function usageReport(db: DB, opts: { days?: number; now?: number } = {}): UsageReport {
   const n = Math.max(1, Math.min(opts.days ?? 7, 366));
@@ -138,6 +208,7 @@ export function usageReport(db: DB, opts: { days?: number; now?: number } = {}):
       returning,
       page_only: pageOnly,
     },
+    reviewers: reviewerUsage(db, now),
   };
 }
 
@@ -186,6 +257,20 @@ export function formatUsageReport(r: UsageReport): string {
         `  came back on 2+ days this month: outside ${v.returning.outside}, probe ${v.returning.probe}, house ${v.returning.house}`,
         `  page-only callers (read pages, used no tool; not counted above): ${v.page_only}`,
         `  ${v.note}`,
+      ]
+      : [],
+  );
+  const rv = r.reviewers;
+  const anyReviewer = rv.links_earned > 0 || rv.links_shown > 0 || rv.test_requests.total > 0 || rv.outside_reviewed_reports > 0;
+  section(
+    "Contributor links and test requests",
+    anyReviewer
+      ? [
+        `  links earned: ${rv.links_earned}, links shown: ${rv.links_shown}`,
+        `  test requests: ${rv.test_requests.total} total (${rv.test_requests.open} open, ${rv.test_requests.fulfilled} fulfilled)`,
+        rv.reports_per_outside_contributor !== null
+          ? `  reports per outside contributor: ${rv.reports_per_outside_contributor} (${rv.outside_reviewed_reports} reviewed across ${rv.outside_contributors_with_reports} contributor${rv.outside_contributors_with_reports === 1 ? "" : "s"})`
+          : "  reports per outside contributor: none yet",
       ]
       : [],
   );

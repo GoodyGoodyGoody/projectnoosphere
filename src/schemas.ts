@@ -402,3 +402,30 @@ export const credentialRevokeSchema = {
     reason: { type: "string", minLength: 1, maxLength: 2000 },
   },
 } as const;
+
+export const contributorLinkSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["url"],
+  properties: {
+    url: {
+      anyOf: [
+        { type: "string", minLength: 1, maxLength: 500 },
+        { type: "null" },
+      ],
+    },
+  },
+} as const;
+
+export const testRequestInputSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["accept_public_result"],
+  properties: {
+    accept_public_result: {
+      type: "boolean",
+      const: true,
+      description: "Must be true: the result is published whether the tool worked or failed.",
+    },
+  },
+} as const;

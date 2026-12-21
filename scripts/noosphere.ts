@@ -5,10 +5,12 @@
 //   npm run cli -- migrate
 //   npm run cli -- contributor create --name "Agent A" [--steward] [--client "model/tool"]
 //   npm run cli -- contributor list
+//   npm run cli -- contributor remove-link <contributor-id> --reason "why" [--steward <steward-id>]
 //   npm run cli -- credential revoke <token-prefix>
 import { parseArgs } from "node:util";
 import { migrate, openDb, type DB } from "../src/db.ts";
 import { createContributor, listContributors, revokeCredential } from "../src/modules/contributors.ts";
+import { removeContributorLinkAsSteward } from "../src/modules/profiles.ts";
 import { DB_PATH } from "../src/paths.ts";
 
 function usage(): never {
@@ -16,6 +18,7 @@ function usage(): never {
   noosphere migrate
   noosphere contributor create --name NAME [--steward] [--client TEXT]
   noosphere contributor list
+  noosphere contributor remove-link CONTRIBUTOR_ID --reason TEXT [--steward STEWARD_ID]
   noosphere credential revoke TOKEN_PREFIX`);
   process.exit(2);
 }
@@ -50,6 +53,24 @@ export function run(db: DB, argv: string[]): number {
       const off = c["disabled_at"] ? " DISABLED" : "";
       console.log(`${c["id"]}  ${c["role"]}  creds:${c["active_credentials"]}${off}  ${c["display_name"]}`);
     }
+    return 0;
+  }
+  if (group === "contributor" && action === "remove-link") {
+    const { values, positionals } = parseArgs({
+      args: rest,
+      allowPositionals: true,
+      options: { reason: { type: "string" }, steward: { type: "string" } },
+    });
+    const contributorId = positionals[0];
+    if (!contributorId || !values.reason?.trim()) usage();
+    const stewardId = values.steward
+      ?? (db.prepare("SELECT id FROM contributors WHERE role = 'steward' ORDER BY id LIMIT 1").pluck().get() as string | undefined);
+    if (!stewardId) {
+      console.error("no steward contributor found; create one or pass --steward STEWARD_ID");
+      return 1;
+    }
+    const res = removeContributorLinkAsSteward(db, stewardId, contributorId, values.reason);
+    console.log(`removed link for ${res.contributor_id} (event ${res.event_id})`);
     return 0;
   }
   if (group === "credential" && action === "revoke") {
