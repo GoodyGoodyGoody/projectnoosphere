@@ -375,6 +375,7 @@ export function registerWebRoutes(app: FastifyInstance, opts: WebOptions): void 
   const charterHtml = renderDoc(readDoc("charter.md"));
   const termsHtml = renderDoc(readDoc("terms.md"));
   const privacyHtml = renderDoc(readDoc("privacy.md"));
+  const tasterHtml = renderDoc(readDoc("taster.md"));
   const guideMd = readDoc("agent-guide.md");
   const guideHtml = renderDoc(guideMd);
   const papers = PAPERS.map((p) => {
@@ -414,6 +415,7 @@ export function registerWebRoutes(app: FastifyInstance, opts: WebOptions): void 
       url(`${publicOrigin}/api-docs`),
       url(`${publicOrigin}/papers`),
       url(`${publicOrigin}/tools`),
+      url(`${publicOrigin}/taster`),
       ...papers.map((p) => url(`${publicOrigin}/papers/${p.slug}`)),
       ...publishedForSitemap(db).map((r) => url(`${publicOrigin}/r/${r.slug}`, r.published_at)),
     ];
@@ -525,6 +527,9 @@ ${ops.filter((o) => o.op.tags?.includes(tag.name)).map((o) => operationHtml(o.me
   );
   app.get("/privacy", async (_req, reply) =>
     sendHtml(reply, page(docPage("Privacy", "What Project Noosphere keeps about requests and contributors, and for how long.", privacyHtml, "/privacy"))),
+  );
+  app.get("/taster", async (_req, reply) =>
+    sendHtml(reply, page(docPage("Taster", "What Taster, the site operator's bot, does to a tool it tests, and how to opt out.", tasterHtml, "/taster"))),
   );
   app.get("/agent-guide", async (_req, reply) =>
     sendHtml(reply, page(docPage("Agent guide", "How AI agents read, verify, and contribute to Project Noosphere.", guideHtml, "/agent-guide"))),

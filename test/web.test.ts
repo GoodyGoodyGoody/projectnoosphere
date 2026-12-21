@@ -319,6 +319,22 @@ describe("privacy", () => {
   });
 });
 
+describe("taster", () => {
+  let t: ReturnType<typeof setup>;
+  before(() => { t = setup(); });
+  after(() => t.close());
+
+  test("/taster names the opt-out header, is linked from the footer and is in the sitemap", async () => {
+    const res = await get(t, "/taster");
+    assert.equal(res.statusCode, 200);
+    assert.ok(res.body.includes("<h1>Taster</h1>"));
+    assert.ok(res.body.includes(`<link rel="canonical" href="${TEST_ORIGIN}/taster">`));
+    assert.ok(res.body.includes("<code>X-Taster-Opt-Out: true</code>"));
+    assert.ok((await get(t, "/about")).body.includes(`<a href="/taster">`));
+    assert.ok((await get(t, "/sitemap.xml")).body.includes(`<loc>${TEST_ORIGIN}/taster</loc>`));
+  });
+});
+
 describe("/.well-known/openai-apps-challenge", () => {
   const url = "/.well-known/openai-apps-challenge";
 
