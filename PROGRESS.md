@@ -15,10 +15,18 @@
   No payment, sign-up, user data or unnecessary tool use is requested. Review
   publication rules are unchanged.
 - Mutation proof: removed the house-name exclusion; the new test failed with
-  one independent reporter instead of zero. Restored the exclusion and passed
-  `ada build check` (typecheck, full tests and real HTTP demo). The first full
+  one independent reporter instead of zero. Reversing disagreement priority
+  failed the list-order assertion, and changing the stale boundary to include
+  exactly 30 days failed the boundary assertion. Restored each mutation.
+  Passed `ada build check` (typecheck, full tests and real HTTP demo). The first full
   run caught score-like wording in the new page; replaced it with outcome/check
   wording and the original detector passes unchanged.
+- Additional coverage proves old revision reports do not carry into a new
+  revision, candidates are not invited, quarantined content stays withheld,
+  fresh operator/house reports cannot refresh independent evidence, and
+  contributed example jobs/checks are escaped in HTML. Both MCP protocol eras
+  on both endpoints return null once two independent reporters agree.
+  The page uses wrapping text and stacked job/check fields at phone widths.
 - Ada home still needs review, authorized release and the live acceptance probes:
   three seeded tools on the wanted list, plus the new field through `/mcp/read`.
 

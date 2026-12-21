@@ -52,6 +52,10 @@ dl.conditions dd { margin: 0; overflow-wrap: anywhere; }
 ul.plain { list-style: none; padding: 0; }
 ul.plain li { margin: .5rem 0; }
 .report { border-top: 1px solid var(--line); padding: .6rem 0; }
+.second-opinions { overflow-wrap: anywhere; }
+@media (max-width: 30rem) {
+  .second-opinions dl.conditions { grid-template-columns: minmax(0, 1fr); }
+}
 form.search { display: flex; gap: .5rem; margin: 1rem 0; }
 form.search input { flex: 1; font: inherit; padding: .4rem .6rem; border: 1px solid var(--line);
   background: var(--bg); color: var(--fg); border-radius: 4px; min-width: 0; }

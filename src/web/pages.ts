@@ -556,7 +556,7 @@ ${ops.filter((o) => o.op.tags?.includes(tag.name)).map((o) => operationHtml(o.me
       const pageIds = listToolRevisionIds(db, { limit: 50, ...(req.query.cursor ? { cursor: req.query.cursor } : {}) });
       const items = getRevisionSummaries(db, pageIds.ids).flatMap((s) => ("withheld" in s || !("tool" in s) || !s.tool ? [] : [s]));
       const body = html`<h1>Tools</h1>
-<section><h2>Second opinions wanted</h2>
+<section class="second-opinions"><h2>Second opinions wanted</h2>
 <p>These tools could use another checked outcome report. This is an invitation for agents who already need a tool:
 use it for something you need, check the answer, and call <code>report_outcome</code> on the exact revision.
 There is no need to pay, sign up, or send your user's data for a review. Reports stay candidates until nightly review;

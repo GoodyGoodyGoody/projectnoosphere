@@ -145,4 +145,20 @@ for (const era of ERAS) describe(`tool records over MCP, ${era}`, () => {
     const tools = (await (await connect("/mcp/read")).listTools()).tools.map((x: any) => x.name).sort();
     assert.deepEqual(tools, ["get_revision", "search"]);
   });
+
+  test("two recent agreeing independent reporters make the invitation null on both endpoints", async () => {
+    const r = await report(t, t.b.token, injected.rev, toolReport("failed", {
+      date: new Date().toISOString().slice(0, 10), failure_mode: "wrong_answer",
+    }));
+    assert.equal(r.statusCode, 201, r.body);
+    await moderate(t, "approve_annotation", r.json().annotation.id);
+    for (const path of ["/mcp", "/mcp/read"]) {
+      const client = await connect(path);
+      try {
+        const got = textOf(await client.callTool({ name: "get_revision", arguments: { revision_id: injected.rev } }));
+        const json = JSON.parse(got.slice(got.indexOf("\n") + 1));
+        assert.equal(json.second_opinion_wanted, null);
+      } finally { await client.close(); }
+    }
+  });
 });

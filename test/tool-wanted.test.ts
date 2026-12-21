@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setup, publish } from "./helpers.ts";
+import { setup, publish, propose } from "./helpers.ts";
 import { createTool, moderate, report, toolRecord, toolReport } from "./tool-fixtures.ts";
 import { createContributor } from "../src/modules/contributors.ts";
 import { secondOpinionWanted, listToolsWanted } from "../src/modules/tool-wanted.ts";
 import { HOUSE_SUFFIX } from "../src/usage.ts";
 
-const NOW = Date.parse("2026-12-21T12:00:00Z");
+const TODAY = new Date().toISOString().slice(0, 10);
+const NOW = Date.parse(TODAY) + 12 * 3_600_000;
+const OLD_DATE = new Date(NOW - 31 * 86_400_000).toISOString().slice(0, 10);
 
 test("second opinions: all four reasons, exclusions, distinct reporters, order and reviewed examples", async () => {
   const t = setup();
@@ -24,7 +26,7 @@ test("second opinions: all four reasons, exclusions, distinct reporters, order a
       assert.equal(published.statusCode, 201, published.body);
       return id;
     };
-    const add = async (id: string, token: string, outcome = "worked", relation = "independent", date = "2026-12-21", reviewed = true) => {
+    const add = async (id: string, token: string, outcome = "worked", relation = "independent", date = TODAY, reviewed = true) => {
       const r = await report(t, token, id, toolReport(outcome, { reporter_relation: relation, date }));
       assert.equal(r.statusCode, 201, r.body);
       if (reviewed) await moderate(t, "approve_annotation", r.json().annotation.id);
@@ -36,7 +38,7 @@ test("second opinions: all four reasons, exclusions, distinct reporters, order a
     const example = await add(empty, house.credential.token);
     await add(empty, t.s.token);
     await add(empty, t.a.token, "worked", "operator");
-    await add(empty, t.b.token, "failed", "independent", "2026-12-21", false);
+    await add(empty, t.b.token, "failed", "independent", TODAY, false);
     assert.equal(secondOpinionWanted(t.db, empty, NOW)?.independent_reporters, 0);
     assert.ok(secondOpinionWanted(t.db, empty, NOW)?.example_report?.check.ran);
     const one = await tool();
@@ -52,12 +54,16 @@ test("second opinions: all four reasons, exclusions, distinct reporters, order a
     await add(disagree, t.b.token, "failed");
     assert.deepEqual(secondOpinionWanted(t.db, disagree, NOW)?.reasons, ["reports_disagree"]);
     const stale = await tool();
-    await add(stale, t.a.token, "worked", "independent", "2026-11-20");
-    await add(stale, t.b.token, "worked", "independent", "2026-11-20");
+    await add(stale, t.a.token, "worked", "independent", OLD_DATE);
+    await add(stale, t.b.token, "worked", "independent", OLD_DATE);
+    // Fresh operator and house reports cannot refresh independent evidence.
+    await add(stale, t.a.token, "worked", "operator");
+    await add(stale, house.credential.token);
     assert.deepEqual(secondOpinionWanted(t.db, stale, NOW)?.reasons, ["stale"]);
     // Exactly 30 days does not trigger staleness; one millisecond later does.
-    assert.equal(secondOpinionWanted(t.db, stale, Date.parse("2026-12-20")), null);
-    assert.deepEqual(secondOpinionWanted(t.db, stale, Date.parse("2026-12-20") + 1)?.reasons, ["stale"]);
+    const boundary = Date.parse(OLD_DATE) + 30 * 86_400_000;
+    assert.equal(secondOpinionWanted(t.db, stale, boundary), null);
+    assert.deepEqual(secondOpinionWanted(t.db, stale, boundary + 1)?.reasons, ["stale"]);
     assert.deepEqual(listToolsWanted(t.db, NOW).map((s) => s.id), [disagree, empty, one, stale]);
     const api = await t.app.inject({ url: "/api/v1/tools/wanted" });
     assert.equal(api.statusCode, 200, api.body);
@@ -67,6 +73,16 @@ test("second opinions: all four reasons, exclusions, distinct reporters, order a
     assert.equal((await t.app.inject({ url: "/api/v1/tools/wanted?limt=3" })).statusCode, 400);
     const goodRevision = (await t.app.inject({ url: `/api/v1/revisions/${good}` })).json();
     assert.equal(goodRevision.second_opinion_wanted, null);
+    // Publishing a new tool revision cannot inherit either outside report.
+    const proposed = await propose(t.app, t.a.token, goodRevision.revision.record_id, good,
+      toolRecord({}, { ...goodRevision.revision.tool, version_seen: "2.0.0" }));
+    assert.equal(proposed.statusCode, 201, proposed.body);
+    const newId = proposed.json().revision.id;
+    assert.equal((await t.app.inject({ url: `/api/v1/revisions/${newId}` })).json().second_opinion_wanted, null);
+    assert.ok(!listToolsWanted(t.db, NOW).some((s) => s.id === newId), "candidate is not invited");
+    await moderate(t, "publish_revision", newId);
+    assert.deepEqual(secondOpinionWanted(t.db, newId, NOW)?.reasons, ["no_independent_report"]);
+    assert.equal(secondOpinionWanted(t.db, good, NOW), null);
     const page = (await t.app.inject({ url: "/tools" })).body;
     assert.ok(page.indexOf("Second opinions wanted") < page.indexOf("All tools"));
     assert.ok(page.includes("Check tried") && page.includes("Example job"));
@@ -78,5 +94,33 @@ test("second opinions: all four reasons, exclusions, distinct reporters, order a
     assert.ok(!JSON.stringify(after).includes(example));
     const hidden = (await t.app.inject({ url: `/api/v1/revisions/${disagree}` })).json();
     assert.equal(hidden.second_opinion_wanted, undefined);
+  } finally { await t.close(); }
+});
+
+test("oldest independent test sorts first at equal reporter counts, and example text is escaped", async () => {
+  const t = setup();
+  try {
+    const ids: string[] = [];
+    const injection = '<script>alert("job")</script>';
+    for (const [n, date] of [[1, TODAY], [2, OLD_DATE]] as const) {
+      const made = await createTool(t, t.a.token, toolRecord({ title: `Example tool ${n}` }, {
+        endpoint_url: `https://example${n}.sample-tools.net/mcp`, server_card_url: undefined, mcp_registry_name: undefined,
+      }));
+      assert.equal(made.statusCode, 201, made.body);
+      const id = made.json().created_revision.id as string;
+      ids.push(id);
+      await moderate(t, "publish_revision", id);
+      const r = await report(t, t.b.token, id, toolReport("worked", { date, job: injection }, {
+        check: { ran: injection, observed: "one matching entry " + injection },
+      }));
+      assert.equal(r.statusCode, 201, r.body);
+      await moderate(t, "approve_annotation", r.json().annotation.id);
+    }
+    assert.deepEqual(listToolsWanted(t.db, NOW).map((s) => s.id), [ids[1], ids[0]]);
+    const page = (await t.app.inject({ url: "/tools" })).body;
+    assert.ok(!page.includes(injection));
+    assert.ok(page.includes("&lt;script&gt;"));
+    const api = (await t.app.inject({ url: "/api/v1/tools/wanted" })).json();
+    assert.equal(api.items[0].second_opinion_wanted.example_report.job, injection, "JSON preserves contributed data");
   } finally { await t.close(); }
 });
