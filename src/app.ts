@@ -29,6 +29,7 @@ import { gateFeedback } from "./gate.ts";
 import { search } from "./modules/search.ts";
 import { countRequest, Usage, type UsageOptions } from "./usage.ts";
 import { listToolRevisionIds, TOOL_REPORTS_NOTICE, toolReportsBrief } from "./modules/tools.ts";
+import { listToolsWanted, secondOpinionWanted } from "./modules/tool-wanted.ts";
 import {
   createRecord,
   getRecord,
@@ -443,6 +444,10 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     },
   );
 
+  app.get("/api/v1/tools/wanted", {
+    schema: { querystring: { type: "object", additionalProperties: false, properties: {} } },
+  }, async () => ({ notice: TOOL_REPORTS_NOTICE, items: listToolsWanted(db) }));
+
   // Published tool records, newest first: a list, not a finder or a ranking.
   app.get<{ Querystring: { limit: number; cursor?: string } }>(
     "/api/v1/tools",
@@ -480,9 +485,12 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     { schema: { params: params.revision } },
     async (req) => {
       const r = getRevision(db, req.params.revision_id);
+      const wanted = "tool" in r.revision && r.revision.tool
+        ? { second_opinion_wanted: r.revision.review_state === "reviewed"
+          ? secondOpinionWanted(db, req.params.revision_id) : null } : {};
       // Additive: this revision's reviewed reports grouped by conditions.
       const byConditions = reportsByConditions(db, req.params.revision_id);
-      return byConditions ? { ...r, by_conditions: byConditions } : r;
+      return { ...r, ...wanted, ...(byConditions ? { by_conditions: byConditions } : {}) };
     },
   );
 
