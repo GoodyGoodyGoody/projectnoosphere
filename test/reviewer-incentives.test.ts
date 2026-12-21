@@ -13,7 +13,7 @@ import { listToolsWanted, secondOpinionWanted } from "../src/modules/tool-wanted
 import { HOUSE_SUFFIX } from "../src/usage.ts";
 import { formatUsageReport, usageReport } from "../src/usage-report.ts";
 import { run as runCli } from "../scripts/noosphere.ts";
-import { bearer, createRecordAs, publish, sampleRecord, setup } from "./helpers.ts";
+import { bearer, createRecordAs, propose, publish, ROOMY_LIMITS, sampleRecord, setup } from "./helpers.ts";
 import { createTool, moderate, report, toolRecord, toolReport } from "./tool-fixtures.ts";
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -446,6 +446,128 @@ describe("review one, get tested", () => {
       await t.close();
     }
   });
+
+  test("an open request follows the tool to its new revision and ends on a report there", async () => {
+    const t = setup();
+    try {
+      const mine = toolRecord({ title: "Revised tool" }, {
+        endpoint_url: "https://revised.sample-tools.net/mcp", server_card_url: undefined,
+        mcp_registry_name: undefined, submitter_relation: "operator",
+      });
+      const created = (await createTool(t, t.a.token, mine)).json();
+      const recId = created.record.id as string;
+      const rev1 = created.created_revision.id as string;
+      await moderate(t, "publish_revision", rev1);
+      const other = (await createTool(t, t.b.token)).json().created_revision.id as string;
+      await moderate(t, "publish_revision", other);
+      const earned = await report(t, t.a.token, other, toolReport("worked", { date: TODAY }));
+      await moderate(t, "approve_annotation", earned.json().annotation.id);
+
+      const ask = () => t.app.inject({
+        method: "POST", url: `/api/v1/records/${recId}/test-requests`,
+        headers: bearer(t.a.token), payload: { accept_public_result: true },
+      });
+      assert.equal((await ask()).statusCode, 201);
+      const asked = (rev: string) => Boolean(secondOpinionWanted(t.db, rev, NOW)?.reasons.includes("owner_requested"));
+      const open = () => t.db.prepare("SELECT count(*) FROM tool_test_requests WHERE fulfilled_at IS NULL").pluck().get();
+
+      const tester1 = createContributor(t.db, { displayName: "Tester One" });
+      const tester2 = createContributor(t.db, { displayName: "Tester Two" });
+      const onOld = await report(t, tester1.credential.token, rev1, toolReport("worked", { date: TODAY }));
+      assert.equal(onOld.statusCode, 201, onOld.body);
+
+      const proposed = await t.app.inject({
+        method: "POST", url: `/api/v1/records/${recId}/revisions`, headers: bearer(t.a.token),
+        payload: { ...mine, summary: "The same tool, described again after an update.", base_revision_id: rev1 },
+      });
+      assert.equal(proposed.statusCode, 201, proposed.body);
+      const rev2 = proposed.json().revision.id as string;
+      assert.ok(asked(rev1), "a candidate revision changes nothing");
+      await moderate(t, "publish_revision", rev2);
+
+      assert.ok(asked(rev2), "the request moves to the new current revision");
+      assert.ok(!asked(rev1), "the old revision no longer asks");
+      assert.ok(listToolsWanted(t.db, NOW).find((w) => w.id === rev2)?.second_opinion_wanted.reasons.includes("owner_requested"));
+      const again = await ask();
+      assert.equal(again.statusCode, 409, again.body);
+      assert.equal(again.json().error.code, "request_already_open");
+
+      // A report on the superseded revision, reviewed now, does not end it.
+      await moderate(t, "approve_annotation", onOld.json().annotation.id);
+      assert.equal(open(), 1);
+
+      const onNew = await report(t, tester2.credential.token, rev2, toolReport("failed", { date: TODAY }));
+      await moderate(t, "approve_annotation", onNew.json().annotation.id);
+      assert.equal(open(), 0);
+      assert.ok(!asked(rev2));
+    } finally {
+      await t.close();
+    }
+  });
+});
+
+test("the page lists each record once, newest first, at most 100 records and 100 reports, with complete counts", async () => {
+  const t = setup();
+  try {
+    const body = async () => (await t.app.inject({ url: `/c/${t.a.id}` })).body;
+    const section = (page: string, from: string, to?: string) => {
+      const start = page.indexOf(`<h2>${from}</h2>`);
+      assert.ok(start >= 0, `${from} section missing`);
+      return page.slice(start, to ? page.indexOf(`<h2>${to}</h2>`) : undefined);
+    };
+
+    const first = await createRecordAs(t.app, t.a.token, sampleRecord({ title: "First wording" }));
+    await publish(t.app, t.s.token, first.revisionId);
+    const second = await propose(t.app, t.a.token, first.recordId, first.revisionId, { title: "Second wording" });
+    assert.equal(second.statusCode, 201, second.body);
+    await publish(t.app, t.s.token, second.json().revision.id);
+    const revised = await body();
+    assert.ok(revised.includes("Second wording"));
+    assert.ok(!revised.includes("First wording"), "an older revision of a listed record gets no line of its own");
+    assert.ok(revised.includes("2 reviewed revisions of 1 record"));
+    assert.ok(!revised.includes("not listed"));
+
+    for (let i = 1; i <= 101; i++) {
+      const rec = await createRecordAs(t.app, t.a.token, sampleRecord({ title: `Listed record ${i}.` }));
+      await publish(t.app, t.s.token, rec.revisionId);
+    }
+    for (let i = 1; i <= 103; i++) {
+      await moderate(t, "approve_annotation", await postOutcome(t, t.a.token, first.revisionId, `Report number ${i} on the first wording, with its result written out.`));
+    }
+    const full = await body();
+    const records = section(full, "Reviewed records", "Reviewed reports");
+    const reports = section(full, "Reviewed reports");
+    assert.equal(records.split("<li>").length - 1, 100);
+    assert.ok(records.indexOf("Listed record 101.") < records.indexOf("Listed record 100."), "newest first");
+    assert.ok(!records.includes("Second wording"), "the oldest records are the ones left out");
+    assert.ok(records.includes("2 older records are not listed."));
+    assert.equal(reports.split("<li>").length - 1, 100);
+    assert.ok(reports.includes("3 older reports are not listed."));
+    assert.ok(full.includes("103 reviewed revisions of 102 records"));
+    assert.ok(full.includes("103 reviewed outcome reports"));
+  } finally {
+    await t.close();
+  }
+});
+
+test("setting the link counts against the ordinary per-contributor write limit", async () => {
+  const t = setup({ limits: { ...ROOMY_LIMITS, writesPerContributorPerHour: 2 } });
+  try {
+    const put = (token: string) => t.app.inject({
+      method: "PUT", url: "/api/v1/contributors/me/link", headers: bearer(token),
+      payload: { url: "https://limits.example-operator.net" },
+    });
+    assert.equal((await put(t.a.token)).statusCode, 200);
+    // The link and an ordinary write share one allowance.
+    await createRecordAs(t.app, t.a.token);
+    const third = await put(t.a.token);
+    assert.equal(third.statusCode, 429, third.body);
+    assert.equal(third.json().error.code, "rate_limited");
+    assert.equal(third.json().error.details.limit, "writes per contributor per hour");
+    assert.equal((await put(t.b.token)).statusCode, 200, "another contributor is unaffected");
+  } finally {
+    await t.close();
+  }
 });
 
 test("migration 011 applies cleanly to a database at 010 and is idempotent", async () => {

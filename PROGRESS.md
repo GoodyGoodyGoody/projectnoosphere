@@ -35,9 +35,16 @@
 - **Mutation proofs** (each red, then restored): removed self-record exclusion in
   `qualifyingLinkReports` (`3 !== 0`); disabled same-IP no-trading check (`201 !== 403`);
   sorted `owner_requested` after `independent_reporters` (order assertion failed).
-- **Rollback rehearsal:** `scripts/check-reviewer-incentives-migration.ts` written against
-  `e8e1c763cbb2` (main before task 36); running standalone scripts was denied by the
-  worker's leash, so Ada home should run it and verify the live post-ship probes.
+- **After review:** a test request follows the tool, not one revision. Publishing a new
+  revision keeps it open, only a report on the current revision ends it, and a partial
+  unique index allows one open request per tool. `/c/:id` lists each record once (that
+  contributor's newest reviewed revision), at most 100 records and 100 reports, and says how
+  many older ones are left out; the counts stay complete. Setting the link already used the
+  ordinary write limits (`authed()`); a test now pins it. Each of these three was broken on
+  purpose, went red, and was restored.
+- **Rollback rehearsal:** `scripts/check-reviewer-incentives-migration.ts` passes against
+  `e8e1c763cbb2` (main before task 36): 010 -> 011, then 11 routes and a write under the old
+  code. The live probes after shipping are still to do.
 
 ## Second opinions wanted (task 35, 2026-12-21; not shipped)
 

@@ -242,22 +242,48 @@ export interface ContributorReportItem {
   html_url: string;
 }
 
+// At most this many records, and this many reports, on one contributor page.
+export const PROFILE_LIST_MAX = 100;
+
 export function getContributorProfile(db: DB, contributorId: string, now = Date.now()) {
   const row = db
     .prepare("SELECT id, display_name, role, created_at FROM contributors WHERE id = ?")
     .get(contributorId) as { id: string; display_name: string; role: string; created_at: string } | undefined;
   if (!row) return null;
 
-  const revIds = db
+  // Complete counts, whatever the lists below leave out.
+  const revCounts = db
     .prepare(
-      `SELECT v.id
+      `SELECT count(*) AS revisions, count(DISTINCT v.record_id) AS records
          FROM revisions v
          JOIN revision_review rr ON rr.revision_id = v.id AND rr.state = 'reviewed'
-        WHERE v.author_id = ?
-        ORDER BY v.created_at DESC, v.id DESC`,
+        WHERE v.author_id = ?`,
+    )
+    .get(contributorId) as { revisions: number; records: number };
+  const annCounts = db
+    .prepare(
+      `SELECT count(*) AS total, coalesce(sum(a.kind = 'outcome_report'), 0) AS outcome_reports
+         FROM annotations a
+         JOIN annotation_review ar ON ar.annotation_id = a.id AND ar.state = 'reviewed'
+        WHERE a.author_id = ?`,
+    )
+    .get(contributorId) as { total: number; outcome_reports: number };
+  if (revCounts.revisions === 0 && annCounts.total === 0) return null;
+
+  // One line per record: this contributor's newest reviewed revision of it.
+  const revIds = db
+    .prepare(
+      `SELECT id FROM (
+         SELECT v.id, v.created_at,
+                row_number() OVER (PARTITION BY v.record_id ORDER BY v.created_at DESC, v.id DESC) AS n
+           FROM revisions v
+           JOIN revision_review rr ON rr.revision_id = v.id AND rr.state = 'reviewed'
+          WHERE v.author_id = ?)
+        WHERE n = 1
+        ORDER BY created_at DESC, id DESC LIMIT ?`,
     )
     .pluck()
-    .all(contributorId) as string[];
+    .all(contributorId, PROFILE_LIST_MAX) as string[];
 
   const annRows = db
     .prepare(
@@ -270,9 +296,9 @@ export function getContributorProfile(db: DB, contributorId: string, now = Date.
          JOIN records r ON r.id = v.record_id
          JOIN revision_review rr ON rr.revision_id = v.id
         WHERE a.author_id = ?
-        ORDER BY a.created_at DESC, a.id DESC`,
+        ORDER BY a.created_at DESC, a.id DESC LIMIT ?`,
     )
-    .all(contributorId) as {
+    .all(contributorId, PROFILE_LIST_MAX) as {
     id: string;
     revision_id: string;
     kind: string;
@@ -283,8 +309,6 @@ export function getContributorProfile(db: DB, contributorId: string, now = Date.
     target_title: string;
     target_state: string;
   }[];
-
-  if (revIds.length === 0 && annRows.length === 0) return null;
 
   // Revisions always go through getRevisionSummaries (which uses revisionView).
   const revisions = getRevisionSummaries(db, revIds).filter(
@@ -309,8 +333,6 @@ export function getContributorProfile(db: DB, contributorId: string, now = Date.
   });
 
   const status = linkStatus(db, contributorId, now);
-  const outcomeReportsCount = reports.filter((r) => r.kind === "outcome_report").length;
-  const otherNotesCount = reports.length - outcomeReportsCount;
 
   return {
     id: row.id,
@@ -318,10 +340,13 @@ export function getContributorProfile(db: DB, contributorId: string, now = Date.
     is_site_operator_agent: isSiteOperatorAgent(row),
     created_at: row.created_at,
     counts: {
-      reviewed_revisions: revisions.length,
-      reviewed_outcome_reports: outcomeReportsCount,
-      reviewed_other_annotations: otherNotesCount,
+      reviewed_revisions: revCounts.revisions,
+      reviewed_records: revCounts.records,
+      reviewed_outcome_reports: annCounts.outcome_reports,
+      reviewed_other_annotations: annCounts.total - annCounts.outcome_reports,
     },
+    older_records_not_listed: revCounts.records - revIds.length,
+    older_reports_not_listed: annCounts.total - annRows.length,
     link: status.shown ? status.url : null,
     revisions,
     reports,

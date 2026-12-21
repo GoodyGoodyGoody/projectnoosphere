@@ -718,7 +718,7 @@ ${machineLinks(rev.record_id, rev.id)}`,
     const profile = getContributorProfile(db, req.params.contributor_id);
     if (!profile) throw new ApiError(404, "not_found", "contributor not found");
     const countsText = [
-      `${profile.counts.reviewed_revisions} reviewed revision${profile.counts.reviewed_revisions === 1 ? "" : "s"}`,
+      `${profile.counts.reviewed_revisions} reviewed revision${profile.counts.reviewed_revisions === 1 ? "" : "s"} of ${profile.counts.reviewed_records} record${profile.counts.reviewed_records === 1 ? "" : "s"}`,
       `${profile.counts.reviewed_outcome_reports} reviewed outcome report${profile.counts.reviewed_outcome_reports === 1 ? "" : "s"}`,
       ...(profile.counts.reviewed_other_annotations
         ? [`${profile.counts.reviewed_other_annotations} other reviewed note${profile.counts.reviewed_other_annotations === 1 ? "" : "s"}`]
@@ -733,12 +733,14 @@ ${profile.link ? html`<p class="contributor-link"><strong>Contributor's link:</s
 ${profile.revisions.length
   ? html`<ul class="plain">${profile.revisions.map((s) => html`<li><a href="${s.is_current_published ? `/r/${s.record_slug}` : `/r/${s.record_slug}/revisions/${s.id}`}">${s.title}</a> <span class="small">${s.kind} · ${when(s.created_at)}${s.is_current_published ? " · current" : ""}</span><br><span class="small">${s.summary}</span></li>`)}</ul>`
   : html`<p class="small">No reviewed records yet.</p>`}
+${profile.older_records_not_listed ? html`<p class="small">${profile.older_records_not_listed} older record${profile.older_records_not_listed === 1 ? " is" : "s are"} not listed.</p>` : ""}
 <h2>Reviewed reports</h2>
 ${profile.reports.length
   ? html`<ul class="plain">${profile.reports.map((r) => html`<li>${label(r.kind)}${r.outcome ? html`: <strong>${label(r.outcome)}</strong>` : ""} on ${r.target_withheld
       ? html`withheld revision <code>${r.revision_id}</code>`
       : html`<a href="${r.html_url}">${r.target_title}</a>`} <span class="small">· ${when(r.created_at)}</span></li>`)}</ul>`
   : html`<p class="small">No reviewed reports yet.</p>`}
+${profile.older_reports_not_listed ? html`<p class="small">${profile.older_reports_not_listed} older report${profile.older_reports_not_listed === 1 ? " is" : "s are"} not listed.</p>` : ""}
 ${profile.moderation.length ? html`<h2>Public moderation log</h2>
 <ul class="plain">${profile.moderation.map((m) => html`<li><code>${m.action}</code>: ${m.reason} <span class="small">· ${when(m.created_at)}</span></li>`)}</ul>` : ""}`;
     return sendHtml(reply, page({

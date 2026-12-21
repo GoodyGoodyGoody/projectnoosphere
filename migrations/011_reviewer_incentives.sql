@@ -29,7 +29,9 @@ CREATE TABLE tool_test_requests (
   fulfilled_at             TEXT,
   CHECK ((fulfilled_by_annotation IS NULL) = (fulfilled_at IS NULL))
 );
-CREATE INDEX tool_test_requests_revision ON tool_test_requests(revision_id);
+-- A request follows the tool, not one revision: revision_id only records what
+-- was current when it was asked. At most one request per tool is open.
+CREATE UNIQUE INDEX tool_test_requests_open ON tool_test_requests(record_id) WHERE fulfilled_at IS NULL;
 CREATE INDEX tool_test_requests_requester ON tool_test_requests(requested_by);
 
 -- A test request may be fulfilled once; nothing else about it changes.

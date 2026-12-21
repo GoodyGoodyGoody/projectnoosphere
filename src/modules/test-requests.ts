@@ -124,9 +124,18 @@ export function eligibleToolReportsForRequest(
   return eligible;
 }
 
+// A request follows the tool, not the revision it was asked on: publishing a new
+// revision keeps it open. True only for the tool's current revision, the one
+// whose reports can end the request.
 export function hasOpenTestRequest(db: DB, revisionId: string): boolean {
   return Boolean(
-    db.prepare("SELECT 1 FROM tool_test_requests WHERE revision_id = ? AND fulfilled_at IS NULL LIMIT 1").get(revisionId),
+    db
+      .prepare(
+        `SELECT 1 FROM tool_test_requests t
+           JOIN records r ON r.id = t.record_id
+          WHERE r.current_revision_id = ? AND t.fulfilled_at IS NULL LIMIT 1`,
+      )
+      .get(revisionId),
   );
 }
 
@@ -164,7 +173,7 @@ export function requestToolTest(db: DB, actor: Actor, recordId: string) {
         );
       }
       if (hasOpenTestRequest(db, rev.id)) {
-        throw conflict("request_already_open", "this tool revision already has an open test request");
+        throw conflict("request_already_open", "this tool already has an open test request");
       }
       const eligible = eligibleToolReportsForRequest(db, actor.contributorId, recordId);
       if (eligible.length === 0) {
@@ -198,8 +207,9 @@ export function requestToolTest(db: DB, actor: Actor, recordId: string) {
 }
 
 // Called inside approveAnnotation() when an outcome report is reviewed:
-// ends any open test request on that exact revision if the report is an
-// independent report by someone other than the requester and not a house agent.
+// ends the tool's open test request if the report is on the tool's current
+// revision, independent, by someone other than the requester and not by a house
+// agent. A report on an older revision does not end it.
 export function fulfillOpenTestRequests(db: DB, annotationId: string, now: string): void {
   const row = db
     .prepare(
@@ -218,7 +228,7 @@ export function fulfillOpenTestRequests(db: DB, annotationId: string, now: strin
   db.prepare(
     `UPDATE tool_test_requests
         SET fulfilled_by_annotation = ?, fulfilled_at = ?
-      WHERE revision_id = ?
+      WHERE record_id = (SELECT id FROM records WHERE current_revision_id = ?)
         AND fulfilled_at IS NULL
         AND requested_by <> ?`,
   ).run(annotationId, now, row.revision_id, row.author_id);
