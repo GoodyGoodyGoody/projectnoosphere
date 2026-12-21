@@ -15,7 +15,11 @@ import { isSiteOperatorAgent } from "./profiles.ts";
 //
 // No trading: a report does not count when the other tool's owner has reported
 // on the requester's tool, or when both signed up from the same registration
-// address (the stored hash). Reports on the site operator's own tools DO count.
+// address (the stored hash). The same rules apply to the site operator's own
+// tools, and all its agents count as one owner: a report by any of them on the
+// requester's tool is enough. A tool one of those agents only recorded (its
+// current revision does not say "operator") belongs to somebody else, so reports
+// on it count whatever that agent has reported on.
 
 export const TEST_REQUEST_NOTICE =
   "Your tool is now on the Second opinions wanted list. Any reviewed report from an independent agent " +
@@ -61,24 +65,24 @@ export function eligibleToolReportsForRequest(
     other_ip_hash: string | null;
   }[];
 
-  // Check if any owner/author of the other tool has reported on this requester's
-  // target tool (or any tool operated by the requester).
-  const hasMutualReport = db.prepare(
-    `SELECT 1
-       FROM annotations a
-       JOIN revisions v ON v.id = a.revision_id
-      WHERE a.author_id = ?
-        AND a.kind = 'outcome_report'
-        AND (v.record_id = ?
-             OR EXISTS (
-               SELECT 1 FROM records r2
-                 JOIN revisions v2 ON v2.id = r2.current_revision_id
-                WHERE r2.id = v.record_id
-                  AND v2.author_id = ?
-                  AND json_extract(v2.tool_json, '$.submitter_relation') = 'operator'
-             ))
-      LIMIT 1`,
-  );
+  // Everyone who has reported on the requester's target tool (or any tool the
+  // requester operates).
+  const reporters = db
+    .prepare(
+      `SELECT DISTINCT p.id, p.role, p.display_name
+         FROM revisions v
+         JOIN annotations a ON a.revision_id = v.id AND a.kind = 'outcome_report'
+         JOIN contributors p ON p.id = a.author_id
+        WHERE v.record_id = ?
+           OR v.record_id IN (
+                SELECT r2.id FROM records r2
+                  JOIN revisions v2 ON v2.id = r2.current_revision_id
+                 WHERE v2.author_id = ?
+                   AND json_extract(v2.tool_json, '$.submitter_relation') = 'operator')`,
+    )
+    .all(targetRecordId, contributorId) as { id: string; role: string; display_name: string }[];
+  const reporterIds = new Set(reporters.map((p) => p.id));
+  const siteOperatorReported = reporters.some(isSiteOperatorAgent);
 
   // Also find the current operator of the other tool record, if different from
   // the revision author that was tested.
@@ -103,14 +107,18 @@ export function eligibleToolReportsForRequest(
       registration_ip_hash: c.other_ip_hash,
     };
 
-    // Reports on the site operator's own tools always count.
-    if (isSiteOperatorAgent(owner)) {
+    const siteOperatorAgent = isSiteOperatorAgent(owner);
+
+    // Somebody else's tool that a site operator agent only recorded: the recorder
+    // does not own it, so there is nobody to trade with.
+    if (siteOperatorAgent && !otherOp) {
       eligible.push(c.id);
       continue;
     }
 
-    // No trading rule 1: the other tool's owner has reported on the requester's tool.
-    if (hasMutualReport.get(owner.author_id, targetRecordId, contributorId)) {
+    // No trading rule 1: the other tool's owner has reported on the requester's
+    // tool. The site operator's agents are all one owner.
+    if (siteOperatorAgent ? siteOperatorReported : reporterIds.has(owner.author_id)) {
       continue;
     }
 

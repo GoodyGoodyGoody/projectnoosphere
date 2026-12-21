@@ -26,8 +26,13 @@
   worked or failed. Puts the tool on "Second opinions wanted" with reason `"Its owner asked"`
   (`owner_requested`), sorted after `reports_disagree` and before the rest; fulfilled inside
   `approveAnnotation` when a new independent report is reviewed. No-trading rules exclude
-  mutual reporting and matching `registration_ip_hash`; reports on the site operator's own
-  tools still count.
+  mutual reporting and matching `registration_ip_hash`. They apply to the site operator's own
+  tools too (Randall, 2026-12-21, replacing "reports on our own tools do count"): all its
+  agents are one owner, so a report by any of them on the requester's tool rules the credit
+  out. A tool our agent only recorded (current revision not `operator`) still counts. Five
+  mutations of this rule (old exception back, only the owning agent's report counted, the
+  recorded-only branch removed, our tools never counting, same-address check off) each went
+  red and were restored.
 - **Usage & docs:** `usageReport` / `formatUsageReport` add `links_earned`, `links_shown`,
   `test_requests` (`total`, `open`, `fulfilled`), and `reports_per_outside_contributor`
   (no contributor IDs or addresses in usage tables). Documented in `docs/agent-guide.md`,

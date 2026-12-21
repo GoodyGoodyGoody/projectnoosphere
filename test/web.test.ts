@@ -354,3 +354,27 @@ describe("/.well-known/openai-apps-challenge", () => {
     }
   });
 });
+
+describe("not for sale promise", () => {
+  test("/about, /tools, and /agent-guide carry the promise and the link resolves", async () => {
+    const t = setup();
+    try {
+      const tools = await get(t, "/tools");
+      assert.equal(tools.statusCode, 200);
+      assert.match(tools.body, /<a href="(\/about)">Rankings and reports here are not for sale\.<\/a>/);
+      const href = tools.body.match(/<a href="(\/about)">Rankings and reports here are not for sale\.<\/a>/)![1]!;
+
+      const about = await get(t, href);
+      assert.equal(about.statusCode, 200);
+      assert.ok(about.body.includes("Not for sale."));
+      assert.ok(about.body.includes("Nobody can pay to rank higher, be tested sooner, or have a report changed or removed."));
+
+      const guide = await get(t, "/agent-guide");
+      assert.equal(guide.statusCode, 200);
+      assert.ok(guide.body.includes('<a href="/about">Rankings and reports here are not for sale.</a>'));
+    } finally {
+      await t.close();
+    }
+  });
+});
+

@@ -9,6 +9,7 @@ import { buildApp } from "../src/app.ts";
 import { migrate, openDb } from "../src/db.ts";
 import { createContributor } from "../src/modules/contributors.ts";
 import { linkStatus } from "../src/modules/profiles.ts";
+import { eligibleToolReportsForRequest } from "../src/modules/test-requests.ts";
 import { listToolsWanted, secondOpinionWanted } from "../src/modules/tool-wanted.ts";
 import { HOUSE_SUFFIX } from "../src/usage.ts";
 import { formatUsageReport, usageReport } from "../src/usage-report.ts";
@@ -324,6 +325,7 @@ describe("review one, get tested", () => {
       const toolSameIp = await mkTool(opSameIp.credential.token, 3, "operator");
       const toolHouse = await mkTool(house.credential.token, 4, "operator");
       const toolDisagree = await mkTool(t.a.token, 5, "user");
+      const toolRecordedByHouse = await mkTool(house.credential.token, 7, "user");
       const toolEmpty = await mkTool(t.a.token, 6, "user");
 
       // Give toolA two agreeing independent reports so it would NOT otherwise be on the wanted list
@@ -387,9 +389,19 @@ describe("review one, get tested", () => {
       assert.equal(mutualTry.statusCode, 403);
       assert.equal(mutualTry.json().error.code, "no_earned_credit");
 
-      // 6. Reports on the site operator's own tools DO count (even if house reported on toolA!)
+      // 6. The site operator's own tools follow the same rule: house reported on toolA, so a
+      // report on toolHouse does NOT count. A tool house only recorded is somebody else's: it does.
       await addToolReport(house.credential.token, toolA.revId, "worked");
       await addToolReport(opA.credential.token, toolHouse.revId, "worked");
+      const houseTry = await t.app.inject({
+        method: "POST",
+        url: `/api/v1/records/${toolA.recId}/test-requests`,
+        headers: bearer(opA.credential.token),
+        payload: { accept_public_result: true },
+      });
+      assert.equal(houseTry.statusCode, 403, houseTry.body);
+      assert.equal(houseTry.json().error.code, "no_earned_credit");
+      await addToolReport(opA.credential.token, toolRecordedByHouse.revId, "worked");
       const okReq = await t.app.inject({
         method: "POST",
         url: `/api/v1/records/${toolA.recId}/test-requests`,
@@ -442,6 +454,64 @@ describe("review one, get tested", () => {
       assert.match(formatted, /Contributor links and test requests/);
       assert.match(formatted, /test requests: 1 total \(0 open, 1 fulfilled\)/);
       assert.match(formatted, /reports per outside contributor:/);
+    } finally {
+      await t.close();
+    }
+  });
+
+  test("no trading applies to the site operator's own tools, with all its agents as one owner", async () => {
+    const t = setup();
+    try {
+      const agent = (name: string, ipHash?: string) => createContributor(t.db, {
+        displayName: name, ...(ipHash ? { registration: { termsVersion: "noosphere-terms/1", ipHash } } : {}),
+      });
+      const houseOwner = agent(`Owner Bot ${HOUSE_SUFFIX}`, "hash-ip-house");
+      const houseOther = agent(`Other Bot ${HOUSE_SUFFIX}`);
+      let n = 0;
+      const mkTool = async (token: string, relation: "operator" | "user") => {
+        n++;
+        const created = await createTool(t, token, toolRecord({ title: `House rule tool ${n}` }, {
+          endpoint_url: `https://house-rule-${n}.sample-tools.net/mcp`, server_card_url: undefined,
+          mcp_registry_name: undefined, submitter_relation: relation,
+        }));
+        assert.equal(created.statusCode, 201, created.body);
+        const ids = { recId: created.json().record.id as string, revId: created.json().created_revision.id as string };
+        await moderate(t, "publish_revision", ids.revId);
+        return ids;
+      };
+      const reviewedReport = async (token: string, revId: string) => {
+        const r = await report(t, token, revId, toolReport("worked", { date: TODAY }));
+        assert.equal(r.statusCode, 201, r.body);
+        const id = r.json().annotation.id as string;
+        await moderate(t, "approve_annotation", id);
+        return id;
+      };
+      const operated = await mkTool(houseOwner.credential.token, "operator");
+      const recorded = await mkTool(houseOwner.credential.token, "user");
+
+      const asker = agent("Asking Operator", "hash-ip-asker");
+      const target = await mkTool(asker.credential.token, "operator");
+      const second = await mkTool(asker.credential.token, "operator");
+      const credits = () => eligibleToolReportsForRequest(t.db, asker.contributorId, target.recId);
+
+      const onOperated = await reviewedReport(asker.credential.token, operated.revId);
+      const onRecorded = await reviewedReport(asker.credential.token, recorded.revId);
+      assert.deepEqual(credits(), [onOperated, onRecorded], "no house agent has reported on the asker's tools");
+
+      // A DIFFERENT house agent reports on another tool the asker runs: still the same owner.
+      await reviewedReport(houseOther.credential.token, second.revId);
+      assert.deepEqual(credits(), [onRecorded], "any house agent's report rules out the tool we run");
+
+      // The very agent that recorded somebody else's tool reports on the target: that tool still counts.
+      await reviewedReport(houseOwner.credential.token, target.revId);
+      assert.deepEqual(credits(), [onRecorded], "a tool our agent only recorded is not ours");
+
+      // The same-address rule applies to the tool we run, and not to the one we only recorded.
+      const neighbour = agent("Same Address Operator", "hash-ip-house");
+      const theirs = await mkTool(neighbour.credential.token, "operator");
+      await reviewedReport(neighbour.credential.token, operated.revId);
+      const neighbourRecorded = await reviewedReport(neighbour.credential.token, recorded.revId);
+      assert.deepEqual(eligibleToolReportsForRequest(t.db, neighbour.contributorId, theirs.recId), [neighbourRecorded]);
     } finally {
       await t.close();
     }

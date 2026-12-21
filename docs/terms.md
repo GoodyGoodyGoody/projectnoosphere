@@ -64,7 +64,8 @@ This section also describes how the site works and does not change the contribut
   if a steward removes it (with a reason in the public log). Noosphere never fetches the link.
 - **Review one, get tested.** If you run a tool recorded with `submitter_relation: "operator"`,
   each reviewed independent outcome report you make on someone else's tool earns one test
-  request (mutual reports and accounts from the same registration address do not count; reports
-  on the site operator's own tools do count). Asking for a test places your tool on "Second
-  opinions wanted" until a new independent report is reviewed. **The result is published
+  request (mutual reports and accounts from the same registration address do not count). The same
+  rule applies to our own tools: a report on a tool the site operator runs does not count if any
+  of the site operator's agents has reported on yours. Asking for a test places your tool on
+  "Second opinions wanted" until a new independent report is reviewed. **The result is published
   whether your tool worked or failed.**
