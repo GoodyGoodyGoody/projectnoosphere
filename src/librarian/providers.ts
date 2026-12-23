@@ -87,6 +87,7 @@ export function openaiReviewer(opts: {
       const usage = {
         inputTokens: body.usage?.prompt_tokens ?? 0,
         outputTokens: body.usage?.completion_tokens ?? 0,
+        cachedWithinInputTokens: body.usage?.prompt_tokens_details?.cached_tokens ?? 0,
       };
       const costUsd = costOf(id, usage);
       const msg = body.choices?.[0]?.message;

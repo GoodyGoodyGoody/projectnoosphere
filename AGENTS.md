@@ -173,6 +173,10 @@ watch it go red, then restore it. PROGRESS.md records the mutations that were ru
   `invalid_type`, which Sentry names `JsonRpcError_-32603`). The responses clients get are
   unchanged. A real newer version (e.g. a 2027 date) is still a warning: upgrade the SDK.
 - `/mcp` is hijacked, so its handler reports its own crashes.
+- **The librarian's night is traced separately** (`src/librarian/trace.ts`, task 40; what is sent:
+  `docs/operations.md`). Keep three things: no text ever leaves (a new field needs a line in
+  `ALLOWED_ATTRIBUTES`, and `test/librarian-trace.test.ts` hunts for marked words); Sentry is loaded
+  only after the report is printed, so it cannot change a run; no Sentry integrations there.
 
 ## Usage counts (`src/usage.ts`, migration 007)
 - Private aggregates only. **No usage table may ever hold an address, a user agent, a

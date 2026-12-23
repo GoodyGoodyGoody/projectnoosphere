@@ -5,6 +5,9 @@ export interface Usage {
   outputTokens: number; // includes any thinking/reasoning tokens, which are billed as output
   cacheReadTokens?: number;
   cacheWriteTokens?: number;
+  // Cached tokens already counted in inputTokens (OpenAI reports them that way).
+  // For the trace only: costOf ignores it, so estimates stay conservative.
+  cachedWithinInputTokens?: number;
 }
 
 export interface ReviewInput {

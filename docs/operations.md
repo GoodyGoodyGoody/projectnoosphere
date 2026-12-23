@@ -108,6 +108,26 @@ restore-from-backup rollback first.
     `librarian-budget-alarm-YYYY-MM` in `SITE_DATA_DIR`). Randall decides: wait for the 1st,
     or raise `LIBRARIAN_MONTHLY_CAP_USD` in the production `.env`.
   - Apply errors do not email. They exit non-zero, and the bots dashboard flags the log.
+- **Trace in Sentry** (`src/librarian/trace.ts`): each real `run` is one agent trace in the
+  `projectnoosphere` Sentry project, under the environment `librarian`, so it is apart from the
+  website's events.
+  - **What is sent:** the run (passes, items reviewed, cost, why it stopped); each review (record,
+    report or tool; planted test item or not; the decision; its number in the run); each model call
+    (provider, model, input, cached and output tokens, cost, time, and ok, refused or error); and
+    the librarian's own calls (`read_queue`, `apply_decision` with the action,
+    `tell_search_engines`) with their result.
+  - **What never is:** prompts, submission text, titles, authors, tags, sources, reasons or any
+    verdict wording, item ids, error messages, keys, and the name or content of a planted test
+    item. Only the fields listed in `ALLOWED_ATTRIBUTES` can leave. Sentry's own AI tracing is not
+    installed, and its recording of AI inputs and outputs is off.
+  - **It cannot change a night.** The run only notes numbers in memory. Sentry is loaded and sent
+    the notes after the report is printed, and gets 4 seconds. If that fails, there is no trace that
+    night and nothing else differs. A run that is killed leaves no trace.
+  - **Off switch:** `LIBRARIAN_TRACE=0` in the production `.env`. With no `SENTRY_DSN` nothing is
+    sent either. `run --dry-run`, `status`, `pause`, `resume` and the tests never send.
+  - **Reading the numbers:** Sentry's input count includes cached tokens; the spend ledger leaves
+    Anthropic's cached tokens out. `librarian.ledger_input_tokens` and `librarian.cost_usd` are the
+    ledger's own figures.
 - **Proven weekly:** bot-selftest's `noosphere/librarian-canary-alarm` runs the canary test
   in the production checkout.
 
