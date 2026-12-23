@@ -204,9 +204,9 @@ test("no Sentry address, or LIBRARIAN_TRACE=0: no trace at all", () => {
 // ---- the script itself, as cron starts it ------------------------------------
 
 const ROOT = join(import.meta.dirname, "..");
-async function cli(args: string[], env: Record<string, string> = {}, apiOpts: Parameters<typeof fakeApi>[0] = {}) {
+async function cli(args: string[], env: Record<string, string> = {}, apiOpts: Parameters<typeof fakeApi>[0] = {}, keep?: string) {
   const api = await fakeApi(apiOpts);
-  const data = mkdtempSync(join(dir, "cli-"));
+  const data = keep ?? mkdtempSync(join(dir, "cli-"));
   const started = Date.now();
   const child = spawn(process.execPath, ["--import", join(ROOT, "test/fixtures/librarian-trace-preload.ts"), join(ROOT, "scripts/librarian.ts"), ...args], {
     stdio: ["ignore", "pipe", "pipe"], timeout: 60_000,
@@ -287,6 +287,27 @@ describe("the script", { concurrency: 3 }, () => { // each case has its own proc
     }
     await silent.close();
     assert.ok(silent.envelopes.length > 0, "the silent server was contacted");
+  });
+
+  test("an empty night ends cleanly, and its trace holds the queue read and no model call", async () => {
+    const data = mkdtempSync(join(dir, "empty-"));
+    // The first has no proof yet, so it runs the planted items.
+    const first = (await cli(["run"], {}, { emptyQueue: true }, data)).result;
+    assert.equal(first.code, 0, first.stderr);
+    assert.equal(first.ledger.length, 6);
+    const sentry = await fakeSentry();
+    const second = (await cli(["run"], { SENTRY_DSN: sentry.dsn }, { emptyQueue: true }, data)).result;
+    await sentry.close();
+    assert.equal(second.code, 0, second.stderr);
+    assert.equal(second.ledger.length, 6, "nothing new was paid for");
+    const report = JSON.parse(second.stdout) as { reviewed: number; stoppedBecause: string; plantedSkipped: string };
+    assert.equal(report.reviewed, 0);
+    assert.equal(report.stoppedBecause, "nothing to review");
+    assert.match(report.plantedSkipped, /not run/);
+    const spans = spansIn(sentry.envelopes);
+    assert.equal(spans.filter((s) => op(s) === "gen_ai.invoke_agent").length, 1);
+    assert.equal(spans.filter((s) => s.attributes["gen_ai.tool.name"] === "read_queue").length, 1);
+    assert.equal(spans.filter((s) => op(s) === "gen_ai.chat" || s.name.startsWith("review ")).length, 0);
   });
 
   test("a night that crashes fails the same way, and its trace says so", async () => {
