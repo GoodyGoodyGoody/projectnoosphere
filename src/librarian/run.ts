@@ -11,7 +11,9 @@ import { combine, publicReason, type Opinion, type VerdictValue } from "./verdic
 // One "sleep" cycle of the librarian (ADR 0005, ROADMAP G3–G5):
 //
 //   1. Paused? Do nothing.
-//   2. Read the review queue (items not yet decided under this rubric).
+//   2. Read the review queue (items not yet decided under this rubric). If it
+//      holds nothing for the models AND the canaries all ran within a week, no
+//      model is called: such a run has nothing to publish.
 //   3. Review the planted canaries FIRST, then real items — one item per call,
 //      both models, stopping when the per-run or monthly budget would be crossed.
 //   4. Check the canaries. If any known-bad one would be published: apply
@@ -39,6 +41,8 @@ export interface CycleOptions {
   onApplied?: (action: string, targetId: string, revisionId: string) => void;
   // Called once per model call (the CLI reports to the bots dashboard).
   onUsage?: (reviewer: string, inputTokens: number, outputTokens: number) => void | Promise<void>;
+  // An earlier pass tonight ran the canaries, so this one does too.
+  plantedRequired?: boolean;
   // The Sentry trace of a real run (trace.ts). Left out: nothing is traced.
   trace?: NightTrace;
 }
@@ -58,8 +62,15 @@ interface Decided extends WorkItem {
 
 export interface CanaryFields { reviewer: string; test_named: string; defect_named: string; hold_reason: string }
 
+// A silent change in a model must still be noticed within a week.
+const PROOF_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
+
 export interface CycleReport {
   paused?: string;
+  // Set when the queue held nothing for the models to review.
+  nothingToReview?: true;
+  // Set when the canaries did NOT run: they neither passed nor failed.
+  plantedSkipped?: string;
   reviewed: number;
   superseded: number;
   applied: Record<string, number>;
@@ -139,8 +150,16 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
   const month = now.toISOString().slice(0, 7);
   const report: CycleReport = {
     reviewed: 0, superseded: 0, applied: {}, applyErrors: [], stoppedByBudget: false, monthlyCapReached: false, queueFull: false, unverified: false,
-    canaries: [], canaryFailure: false, spendRunUsd: 0, spendMonthUsd: o.ledger.monthTotal(month),
+    canaries: [], canaryFailure: false, spendRunUsd: 0, spendMonthUsd: 0,
   };
+  // An unreadable ledger stops a run with work, as it always has (no spending
+  // past an unknown total). An empty queue goes on, to run the weekly proof.
+  let ledgerError: { error: unknown } | undefined;
+  try {
+    report.spendMonthUsd = o.ledger.monthTotal(month);
+  } catch (error) {
+    ledgerError = { error };
+  }
 
   if (existsSync(o.pauseFile)) {
     report.paused = readFileSync(o.pauseFile, "utf8").trim() || "paused";
@@ -151,12 +170,23 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
   const queue = await readQueue(o, limit);
   report.queueFull = queue.revisions.length >= limit || queue.annotations.length >= limit;
   const stale = queue.revisions.filter((i) => i.base_is_stale).map((i) => i.revision.id as string);
-  const canaries = o.canaries ?? pickCanaries(now.toISOString());
+  const items: WorkItem[] = [
+    ...queue.revisions.filter((i) => !i.base_is_stale).map((i) => ({ kind: "revision" as const, targetId: i.revision.id, revisionId: i.revision.id, payload: revisionPayload(i) })),
+    ...queue.annotations.map((i) => ({ kind: "annotation" as const, targetId: i.annotation.id, revisionId: i.annotation.revision_id, payload: annotationPayload(i) })),
+  ];
+  let canaries = o.canaries ?? pickCanaries(now.toISOString());
+  if (items.length === 0) {
+    report.nothingToReview = true;
+    const proven = o.plantedRequired ? null : o.ledger.lastFullPlantedSet([o.primary.id, o.second.id], canaries.length);
+    if (proven && !ledgerError && now.getTime() - proven.getTime() <= PROOF_MAX_AGE_MS) {
+      canaries = [];
+      report.plantedSkipped = `planted test items not run (no result, not a pass): nothing to review; last full set ${proven.toISOString()}`;
+    }
+  } else if (ledgerError) throw ledgerError.error;
   const work: WorkItem[] = [
     // Canaries first, so a budget stop can never leave a run unverified by chance.
     ...canaries.map((c) => ({ kind: c.kind, targetId: String(c.payload.id), revisionId: "", payload: c.payload, canary: c })),
-    ...queue.revisions.filter((i) => !i.base_is_stale).map((i) => ({ kind: "revision" as const, targetId: i.revision.id, revisionId: i.revision.id, payload: revisionPayload(i) })),
-    ...queue.annotations.map((i) => ({ kind: "annotation" as const, targetId: i.annotation.id, revisionId: i.annotation.revision_id, payload: annotationPayload(i) })),
+    ...items,
   ];
 
   const decided: Decided[] = [];
@@ -297,6 +327,7 @@ export async function runNight(o: NightOptions): Promise<NightReport> {
     reviewed: 0, superseded: 0, applied: {}, applyErrors: [], stoppedByBudget: false, monthlyCapReached: false,
     queueFull: false, unverified: false, canaries: [], canaryFailure: false, spendRunUsd: 0, spendMonthUsd: 0,
   };
+  let allEmpty = true; // no pass had anything for the models
   for (;;) {
     if (night.passes > 0) {
       const peek = queueIds(await readQueue(o, limit));
@@ -309,8 +340,10 @@ export async function runNight(o: NightOptions): Promise<NightReport> {
       for (const id of queueIds(q)) seen.add(id);
       return q;
     };
-    const r = await runCycle({ ...o, client, runCapUsd: o.runCapUsd - night.spendRunUsd });
+    const r = await runCycle({ ...o, client, runCapUsd: o.runCapUsd - night.spendRunUsd, plantedRequired: night.canaries.length > 0 });
     night.passes++;
+    allEmpty &&= r.nothingToReview === true;
+    if (r.plantedSkipped) night.plantedSkipped = r.plantedSkipped;
     night.reviewed += r.reviewed;
     night.superseded += r.superseded;
     for (const [k, v] of Object.entries(r.applied)) night.applied[k] = (night.applied[k] ?? 0) + v;
@@ -329,10 +362,13 @@ export async function runNight(o: NightOptions): Promise<NightReport> {
     else if (r.canaryFailure) night.stoppedBecause = "canary published: run discarded";
     else if (r.applyErrors.length) night.stoppedBecause = "apply errors";
     else if (r.stoppedByBudget || r.unverified) night.stoppedBecause = r.monthlyCapReached ? "monthly budget" : "run budget";
-    else if (!r.queueFull) night.stoppedBecause = "queue drained";
+    else if (!r.queueFull) night.stoppedBecause = allEmpty ? "nothing to review" : "queue drained";
     else if (night.passes >= maxPasses) night.stoppedBecause = "max passes";
     if (night.stoppedBecause) break;
   }
+  if (allEmpty) night.nothingToReview = true;
+  // A pass that skipped is not worth saying if a later pass ran them.
+  if (night.canaries.length) delete night.plantedSkipped;
   night.backlogRemaining = night.queueFull && night.stoppedBecause !== "queue drained";
   return night;
 }

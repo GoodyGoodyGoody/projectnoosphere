@@ -14,6 +14,9 @@ export interface SpendEntry {
   costUsd: number;
 }
 
+// The lines of one set of planted items are at most this far apart.
+const SET_GAP_MS = 10 * 60_000;
+
 export class SpendLedger {
   readonly path: string;
   constructor(path: string) {
@@ -33,6 +36,48 @@ export class SpendLedger {
       }
     }
     return total;
+  }
+
+  // When the planted items last all ran, or null if the ledger shows no such
+  // run or cannot be read. A set is `size` planted items, each with an answered
+  // call from EVERY one of these reviewers (so a dry run, another model, a
+  // failed call or a budget stop never counts). The ledger has no run id: a set
+  // is a stretch of planted lines close in time, no item/reviewer pair twice.
+  lastFullPlantedSet(reviewers: string[], size: number): Date | null {
+    let text: string;
+    try {
+      text = readFileSync(this.path, "utf8");
+    } catch {
+      return null;
+    }
+    let last: Date | null = null;
+    let pairs = new Set<string>();
+    let answers = new Map<string, number>();
+    let previous: number | null = null;
+    for (const line of text.split("\n")) {
+      let e: SpendEntry | null = null;
+      try {
+        e = JSON.parse(line) as SpendEntry;
+      } catch {
+        // damaged or empty line
+      }
+      const at = Date.parse(e?.at ?? "");
+      if (!e || !String(e.target).startsWith("canary:") || Number.isNaN(at)) {
+        previous = null; // a real item's line (or a damaged one) ends the set
+        continue;
+      }
+      const pair = JSON.stringify([e.target, e.reviewer]);
+      if (previous === null || at - previous > SET_GAP_MS || pairs.has(pair)) {
+        pairs = new Set();
+        answers = new Map();
+      }
+      previous = at;
+      pairs.add(pair);
+      if (!reviewers.includes(e.reviewer) || !(e.inputTokens + e.outputTokens > 0)) continue;
+      answers.set(e.target, (answers.get(e.target) ?? 0) + 1);
+      if ([...answers.values()].filter((n) => n >= reviewers.length).length >= size) last = new Date(at);
+    }
+    return last;
   }
 
   // Creates its directory if needed: a spend record must never be lost because

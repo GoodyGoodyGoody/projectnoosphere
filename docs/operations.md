@@ -96,6 +96,10 @@ restore-from-backup rollback first.
   - **Stops early, never loops:** paused, a canary problem, apply errors, the budget, an
     already-seen item coming back (a "no progress" stop, which also emails), or 10 passes.
   - The log's `stoppedBecause` says which one.
+- **Empty nights:** with nothing for the models to review, no model is called and the log says
+  `"stoppedBecause": "nothing to review"`, with `plantedSkipped` saying the planted items did not run
+  (which is not a pass). If the spend ledger does not show a complete set of them from the last 7 days,
+  or cannot be read, they run anyway.
 - **IndexNow (v0.1.2):** after applying a night's decisions, the librarian pings
   `api.indexnow.org` with the changed record pages and the home page. Bing, Yandex and the
   other participants pick them up from there.

@@ -73,7 +73,7 @@ const close = (server: Server) => new Promise<void>((resolve) => {
 });
 
 // Noosphere's API: a queue that shrinks as decisions are applied.
-export async function fakeApi(opts: { brokenQueue?: boolean } = {}) {
+export async function fakeApi(opts: { brokenQueue?: boolean; emptyQueue?: boolean } = {}) {
   const queue = queueItems();
   const applied: unknown[] = [];
   const server = createServer(async (req, res) => {
@@ -85,6 +85,7 @@ export async function fakeApi(opts: { brokenQueue?: boolean } = {}) {
     const body = await read(req);
     if (url.pathname === "/api/v1/admin/review-queue") {
       if (opts.brokenQueue) return send(500, { error: "ZZERROR" });
+      if (opts.emptyQueue) return send(200, { revisions: [], annotations: [] });
       const limit = Number(url.searchParams.get("limit"));
       return send(200, { revisions: queue.revisions.slice(0, limit), annotations: queue.annotations.slice(0, limit) });
     }
