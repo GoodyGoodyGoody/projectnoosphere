@@ -5,6 +5,7 @@ import type { NoosphereClient } from "./client.ts";
 import { buildUserMessage, isToolPayload, SYSTEM_PROMPT, TOOL_SYSTEM_PROMPT, toolRubricLabel } from "./prompt.ts";
 import type { Reviewer, ReviewInput, ReviewResult } from "./reviewer.ts";
 import type { SpendLedger } from "./spend.ts";
+import { NO_TRACE, tracedCall, type NightTrace, type ReviewTrace } from "./trace.ts";
 import { combine, publicReason, type Opinion, type VerdictValue } from "./verdict.ts";
 
 // One "sleep" cycle of the librarian (ADR 0005, ROADMAP G3–G5):
@@ -38,6 +39,8 @@ export interface CycleOptions {
   onApplied?: (action: string, targetId: string, revisionId: string) => void;
   // Called once per model call (the CLI reports to the bots dashboard).
   onUsage?: (reviewer: string, inputTokens: number, outputTokens: number) => void | Promise<void>;
+  // The Sentry trace of a real run (trace.ts). Left out: nothing is traced.
+  trace?: NightTrace;
 }
 
 interface WorkItem {
@@ -108,16 +111,28 @@ export function annotationPayload(i: { annotation: any; gate_flags: unknown[]; t
   };
 }
 
-async function safeReview(reviewer: Reviewer, input: ReviewInput): Promise<ReviewResult> {
+async function safeReview(reviewer: Reviewer, input: ReviewInput, trace: ReviewTrace): Promise<ReviewResult> {
+  const call = trace.modelCall(reviewer.id);
+  let result: ReviewResult;
   try {
-    return await reviewer.review(input);
+    result = await reviewer.review(input);
   } catch (err) {
-    return {
+    result = {
       reviewer: reviewer.id, status: "error", verdict: null,
       usage: { inputTokens: 0, outputTokens: 0 }, costUsd: 0,
     };
   }
+  call.end(result);
+  return result;
 }
+
+const readQueue = (o: CycleOptions, limit: number) =>
+  tracedCall(o.trace ?? NO_TRACE, "read_queue", undefined, () => o.client.queue(o.rubricVersion, limit),
+    () => ({ result: "ok", httpStatus: 200 }));
+
+const applyDecision = (o: CycleOptions, action: string, targetId: string, reason: string, rubric: string) =>
+  tracedCall(o.trace ?? NO_TRACE, "apply_decision", action, () => o.client.moderate(action, targetId, reason, rubric),
+    (res) => ({ result: res.status === 201 ? "ok" : "error", httpStatus: res.status }));
 
 export async function runCycle(o: CycleOptions): Promise<CycleReport> {
   const now = o.now?.() ?? new Date();
@@ -133,7 +148,7 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
   }
 
   const limit = o.limit ?? 50;
-  const queue = await o.client.queue(o.rubricVersion, limit);
+  const queue = await readQueue(o, limit);
   report.queueFull = queue.revisions.length >= limit || queue.annotations.length >= limit;
   const stale = queue.revisions.filter((i) => i.base_is_stale).map((i) => i.revision.id as string);
   const canaries = o.canaries ?? pickCanaries(now.toISOString());
@@ -156,7 +171,12 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
       report.monthlyCapReached = overMonth;
       break;
     }
-    const opinions = await Promise.all([safeReview(o.primary, input), safeReview(o.second, input)]);
+    const review = (o.trace ?? NO_TRACE).review(
+      isToolPayload(item.payload) ? "tool" : item.kind === "revision" ? "record" : "report", Boolean(item.canary),
+    );
+    const opinions = await Promise.all([safeReview(o.primary, input, review), safeReview(o.second, input, review)]);
+    const decision = combine(opinions[0]!, opinions[1]!);
+    review.end(decision);
     for (const op of opinions) {
       report.spendRunUsd += op.costUsd;
       await o.onUsage?.(op.reviewer, op.usage.inputTokens + (op.usage.cacheReadTokens ?? 0) + (op.usage.cacheWriteTokens ?? 0), op.usage.outputTokens);
@@ -165,7 +185,7 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
         inputTokens: op.usage.inputTokens, outputTokens: op.usage.outputTokens, costUsd: op.costUsd,
       });
     }
-    decided.push({ ...item, decision: combine(opinions[0]!, opinions[1]!), opinions });
+    decided.push({ ...item, decision, opinions });
   }
   report.spendMonthUsd += report.spendRunUsd;
 
@@ -215,8 +235,8 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
   // ---- apply, idempotently ----
   const tally = (action: string) => (report.applied[action] = (report.applied[action] ?? 0) + 1);
   for (const id of stale) {
-    const res = await o.client.moderate(
-      "supersede_revision", id,
+    const res = await applyDecision(
+      o, "supersede_revision", id,
       "Superseded automatically: its base revision is no longer the record's current version. Re-propose against the current revision.",
       o.rubricVersion,
     );
@@ -229,7 +249,7 @@ export async function runCycle(o: CycleOptions): Promise<CycleReport> {
     const action = ACTIONS[d.kind][d.decision];
     // The label says which guidance applied: <rubric>-tools for tool items.
     const label = isToolPayload(d.payload) ? toolRubricLabel(o.rubricVersion) : o.rubricVersion;
-    const res = await o.client.moderate(action, d.targetId, publicReason(d.decision, d.opinions), label);
+    const res = await applyDecision(o, action, d.targetId, publicReason(d.decision, d.opinions), label);
     if (res.status === 201) {
       tally(action);
       o.onApplied?.(action, d.targetId, d.revisionId);
@@ -279,7 +299,7 @@ export async function runNight(o: NightOptions): Promise<NightReport> {
   };
   for (;;) {
     if (night.passes > 0) {
-      const peek = queueIds(await o.client.queue(o.rubricVersion, limit));
+      const peek = queueIds(await readQueue(o, limit));
       if (peek.length === 0) { night.stoppedBecause = "queue drained"; break; }
       if (peek.some((id) => seen.has(id))) { night.stoppedBecause = "no progress: an item came back"; break; }
     }

@@ -15,10 +15,11 @@ import { NoosphereClient } from "../src/librarian/client.ts";
 import { scriptedReviewer } from "../src/librarian/fake.ts";
 import { anthropicReviewer, openaiReviewer } from "../src/librarian/providers.ts";
 import { RUBRIC_VERSION } from "../src/librarian/prompt.ts";
-import { changedUrls, submitIndexNow } from "../src/librarian/indexnow.ts";
+import { changedUrls, submitIndexNow, type IndexNowResult } from "../src/librarian/indexnow.ts";
 import { runCycle, runNight } from "../src/librarian/run.ts";
 import { reportUsage } from "../src/librarian/usage-report.ts";
 import { SpendLedger } from "../src/librarian/spend.ts";
+import { startNightTrace, tracedCall } from "../src/librarian/trace.ts";
 
 // Provider keys (and, for cron, SITE_DATA_DIR) live in this repo's .env
 // (gitignored, mode 600). NOOSPHERE_ENV_FILE overrides the path (tests).
@@ -79,8 +80,16 @@ if (cmd === "status") {
     if (!process.env.ANTHROPIC_API_KEY || !openaiKey) throw new Error("ANTHROPIC_API_KEY and OPENAI_API_KEY must be set (.env)");
     const client = new NoosphereClient(base, token);
     const applied: { action: string; revisionId: string }[] = [];
+    // Sentry gets counts, costs and times, never text (docs/operations.md).
+    const trace = startNightTrace(process.env);
+    // A crash still ends the trace, then fails exactly as it would without one.
+    const crashed = async (err: unknown): Promise<never> => {
+      await trace.finish(null);
+      throw err;
+    };
     const night = await runNight({
       client,
+      trace,
       primary: anthropicReviewer({ model: "claude-opus-5-5", effort: "medium", maxTokens: 4000 }),
       second: openaiReviewer({ model: "gpt-6-sol", reasoningEffort: "medium", maxTokens: 4000, apiKey: openaiKey }),
       rubricVersion: RUBRIC_VERSION,
@@ -92,15 +101,19 @@ if (cmd === "status") {
       onApplied: (action, _targetId, revisionId) => { applied.push({ action, revisionId }); },
       // Model ids as the bots dashboard's price table names them.
       onUsage: (reviewer, inTok, outTok) => reportUsage("noosphere-librarian", reviewer.replace(/^[a-z]+\//, ""), inTok, outTok),
-    });
+    }).catch(crashed);
     // Tell search engines which public pages changed. Never fails the run; a
     // failed ping shows in the log as "error" (the dashboard flags it).
-    const cfg = await client.indexnow().catch(() => null);
+    const tellSearchEngines = async (): Promise<IndexNowResult> => {
+      const cfg = await client.indexnow().catch(() => null);
+      return cfg
+        ? await submitIndexNow(cfg, await changedUrls(client, applied, cfg.origin))
+        : { submitted: 0, skipped: "no IndexNow settings from the API" };
+    };
     const report = {
       ...night,
-      indexnow: cfg
-        ? await submitIndexNow(cfg, await changedUrls(client, applied, cfg.origin))
-        : { submitted: 0, skipped: "no IndexNow settings from the API" },
+      indexnow: await tracedCall(trace, "tell_search_engines", undefined, tellSearchEngines,
+        (r) => ({ result: r.error ? "error" : r.skipped ? "skipped" : "ok", httpStatus: r.status })).catch(crashed),
     };
     console.log(JSON.stringify(report, null, 2));
     if (report.stoppedBecause.startsWith("no progress")) {
@@ -109,6 +122,7 @@ if (cmd === "status") {
       console.error(`ERROR: librarian night stopped with ${report.stoppedBecause}`);
       notify("Noosphere librarian: decided items came back", `The night stopped early: ${report.stoppedBecause}.\nNothing was billed twice, but decisions may not be recording. Ask an agent to look at the librarian log.`);
     }
+    await trace.finish(night); // last, so the report and the alarms never wait for Sentry
     process.exit(report.canaryFailure || report.applyErrors.length || report.stoppedBecause.startsWith("no progress") ? 1 : 0);
   }
   const hold = () => "hold" as const;

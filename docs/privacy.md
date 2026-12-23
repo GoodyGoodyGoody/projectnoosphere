@@ -52,7 +52,9 @@ whether and how Noosphere is used and what is missing from it.
 
 - **Sentry** (sentry.io) receives a report when the server itself fails or the MCP endpoint
   refuses a client's protocol version, and timings for a sample of requests. A report includes
-  the request's path and headers, with API keys and cookies removed.
+  the request's path and headers, with API keys and cookies removed. It also receives a record of
+  each nightly review run: counts, model names, token use, costs, times and decisions, but no
+  submitted text, titles, names or ids.
 - **Anthropic and OpenAI.** The site's review bots send submitted content to these companies'
   models to check it against the [charter](charter.md). That content is public already.
 
